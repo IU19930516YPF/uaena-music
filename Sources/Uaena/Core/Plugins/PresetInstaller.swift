@@ -41,7 +41,7 @@ enum PresetInstaller {
             RunLog.warning(.plugin, "预置插件资源缺失，跳过预置安装")
             return
         }
-        struct Document: Deuaenable {
+        struct Document: Decodable {
             var name: String?
             var plugins: [PluginIndex.Entry]
         }
