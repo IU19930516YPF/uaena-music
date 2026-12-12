@@ -10,7 +10,7 @@ import Foundation
 /// ``other`` is deliberately *last* and deliberately special: for Uaena it is
 /// never read out of the model, it is the residual `mixture − vocals − drums −
 /// bass`. See ``SeparatedStems`` for why.
-public enum StemLane: String, Sendable, Hashable, CaseIterable, Uaenable {
+public enum StemLane: String, Sendable, Hashable, CaseIterable, Codable {
     case vocals
     case drums
     case bass

@@ -7,7 +7,7 @@ import Security
 /// the five ids below are the platforms Uaena's data already names (their
 /// songs, playlists and saved accounts keep these ids), not built-in ones.
 /// Encodes as its id, as the enum it replaced did.
-struct MusicProvider: RawRepresentable, Hashable, Uaenable, Identifiable, Sendable, CustomStringConvertible {
+struct MusicProvider: RawRepresentable, Hashable, Codable, Identifiable, Sendable, CustomStringConvertible {
     let rawValue: String
 
     /// Nil for an id no platform could have: empty, or outside `[a-z0-9._-]`.

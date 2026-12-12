@@ -3,7 +3,7 @@ import Foundation
 import os
 
 /// One thing in a synced list: a saved account, a plugin, a plugin index.
-protocol SyncedItem: Uaenable, Equatable, Sendable {
+protocol SyncedItem: Codable, Equatable, Sendable {
     /// What counts as a change worth publishing. Values that every device
     /// refreshes by itself (a nickname, an avatar) stay out of it.
     var contentDigest: String { get }
@@ -13,14 +13,14 @@ protocol SyncedItem: Uaenable, Equatable, Sendable {
 }
 
 extension SyncedItem {
-    static func digest(of value: some Enuaenable) -> String {
+    static func digest(of value: some Encodable) -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         return Data(SHA256.hash(data: (try? encoder.encode(value)) ?? Data())).hexString
     }
 }
 
-struct SyncedEntry<Value: SyncedItem>: Uaenable, Equatable, Sendable {
+struct SyncedEntry<Value: SyncedItem>: Codable, Equatable, Sendable {
     /// nil is a deletion: the item was signed out or uninstalled.
     let value: Value?
     let revision: SyncRevision
@@ -28,7 +28,7 @@ struct SyncedEntry<Value: SyncedItem>: Uaenable, Equatable, Sendable {
 
 /// A device's view of a list. Every entry carries the revision of its last
 /// edit, so the newest edit wins item by item, deletions included.
-struct SyncedCollection<Value: SyncedItem>: Uaenable, Equatable, Sendable {
+struct SyncedCollection<Value: SyncedItem>: Codable, Equatable, Sendable {
     var entries: [String: SyncedEntry<Value>] = [:]
 
     mutating func merge(_ other: Self) {
@@ -75,14 +75,14 @@ struct SyncSource<Value: SyncedItem> {
 /// keychain could not be read, is restored instead of deleted everywhere.
 @MainActor
 final class CollectionSync<Value: SyncedItem> {
-    private struct Known: Uaenable, Equatable {
+    private struct Known: Codable, Equatable {
         /// nil once deleted.
         var digest: String?
         var revision: SyncRevision
     }
 
     /// Holds digests, never credentials: this is kept in UserDefaults.
-    private struct State: Uaenable, Equatable {
+    private struct State: Codable, Equatable {
         var deviceID: UUID?
         var known: [String: Known] = [:]
         var removed: Set<String> = []

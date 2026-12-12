@@ -1,6 +1,6 @@
 import Foundation
 
-struct QishuiListeningScene: Identifiable, Uaenable, Hashable {
+struct QishuiListeningScene: Identifiable, Codable, Hashable {
     let title: String
     let mode: String
     let sceneID: Int?
@@ -31,8 +31,8 @@ enum QishuiSceneCache {
     }
 }
 
-struct QishuiFeedState: Uaenable, Hashable {
-    enum Kind: Uaenable, Hashable {
+struct QishuiFeedState: Codable, Hashable {
+    enum Kind: Codable, Hashable {
         case scene(QishuiListeningScene)
         case radio(id: String, QishuiRadioReference)
     }

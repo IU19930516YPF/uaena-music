@@ -1,6 +1,6 @@
 import Foundation
 
-enum MusicMembership: String, Uaenable {
+enum MusicMembership: String, Codable {
     case qishuiVIP = "汽水会员"
     case bodianVIP = "波点会员"
     case bodianBigVIP = "波点大会员"
@@ -90,7 +90,7 @@ enum MusicMembership: String, Uaenable {
     }
 }
 
-struct MusicMembershipSnapshot: Uaenable {
+struct MusicMembershipSnapshot: Codable {
     let membership: MusicMembership
     let checkedAt: Date
 }

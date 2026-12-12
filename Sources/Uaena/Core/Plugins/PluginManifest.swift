@@ -2,7 +2,7 @@ import Foundation
 
 /// A plugin's `plugin.json`: what it is and what it offers, readable without
 /// running it. See docs/architecture/plugin-system.md §3.
-struct PluginManifest: Uaenable, Hashable, Sendable {
+struct PluginManifest: Codable, Hashable, Sendable {
     /// The plugin format's major version this host reads.
     static let formatVersion = 1
     /// Standard capabilities this host implements, by id@version.
@@ -14,7 +14,7 @@ struct PluginManifest: Uaenable, Hashable, Sendable {
     ]
     static let permissions: Set<String> = ["net", "storage", "secrets", "ui.web", "files.pick"]
 
-    struct Text: Uaenable, Hashable, Sendable {
+    struct Text: Codable, Hashable, Sendable {
         /// By language (`zh-Hans`, `en`…); a plain string reads as every language.
         var values: [String: String]
 
@@ -42,7 +42,7 @@ struct PluginManifest: Uaenable, Hashable, Sendable {
         }
     }
 
-    struct Mark: Uaenable, Hashable, Sendable {
+    struct Mark: Codable, Hashable, Sendable {
         /// Image in the package (`assets/mark.png`). Not drawn yet.
         var image: String?
         /// SwiftUI `Path` description on a 24-point grid, filled; or one
@@ -52,7 +52,7 @@ struct PluginManifest: Uaenable, Hashable, Sendable {
         var palette: [String]?
     }
 
-    struct Source: Uaenable, Hashable, Sendable {
+    struct Source: Codable, Hashable, Sendable {
         var id: String
         var name: Text
         var shortName: Text?
@@ -61,7 +61,7 @@ struct PluginManifest: Uaenable, Hashable, Sendable {
         var enableNotice: Text?
     }
 
-    struct Legacy: Uaenable, Hashable, Sendable {
+    struct Legacy: Codable, Hashable, Sendable {
         /// The keychain items of the platform's saved session to hand over.
         var keychain: [String]?
     }

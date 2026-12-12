@@ -25,8 +25,8 @@ enum RepeatMode: String, CaseIterable {
 /// This is deliberately separate from `PlaySource`: heartbeat mode plays out
 /// of the liked-songs playlist for scrobbling purposes, but as a *place* it is
 /// its own thing, and the recents page has no source at all.
-struct PlayContext: Uaenable, Hashable {
-    enum Kind: String, Uaenable {
+struct PlayContext: Codable, Hashable {
+    enum Kind: String, Codable {
         /// Reloaded by id.
         case playlist, album, artist
         /// Fixed per-account entry points, each reloaded from its own API.

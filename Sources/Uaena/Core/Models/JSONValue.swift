@@ -2,7 +2,7 @@ import Foundation
 
 /// Any JSON value, kept as it is: a plugin's private data on a song or a
 /// playlist, handed back to it unchanged.
-enum JSONValue: Hashable, Sendable, Uaenable {
+enum JSONValue: Hashable, Sendable, Codable {
     case null
     case bool(Bool)
     case number(Double)

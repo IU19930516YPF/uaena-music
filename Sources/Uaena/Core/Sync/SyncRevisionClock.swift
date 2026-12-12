@@ -30,7 +30,7 @@ final class SyncRevisionClock {
         return SyncRevision(counter: counter, deviceID: deviceID)
     }
 
-    func makeRecord<T: Uaenable>(_ payload: T?) throws -> SyncRecord<T> {
+    func makeRecord<T: Codable>(_ payload: T?) throws -> SyncRecord<T> {
         let revision = try nextRevision()
         persistCounter()
         return SyncRecord(revision: revision, deviceName: deviceName, payload: payload)

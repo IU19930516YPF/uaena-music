@@ -2,9 +2,9 @@ import Foundation
 
 /// Local checkpoints write one complete session. Pre-session files are read only
 /// for migration; their queue is never written alongside the current format.
-struct PlaybackState: Uaenable {
+struct PlaybackState: Codable {
     /// Last confirmed badge, independent of a loaded audio engine or stream URL.
-    enum AudioQualityBadge: Uaenable, Equatable {
+    enum AudioQualityBadge: Codable, Equatable {
         case quality(String)
         case externalSource
     }
@@ -14,7 +14,7 @@ struct PlaybackState: Uaenable {
     let recentContexts: [PlayContext]?
     let legacy: Legacy?
 
-    struct Legacy: Deuaenable {
+    struct Legacy: Decodable {
         let queue: [Track]
         let currentID: Int?
         let shuffle: Bool

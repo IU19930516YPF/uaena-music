@@ -362,7 +362,7 @@ enum QualityRace {
     /// be the master tier (the "母带" stop) rather than the best on offer (the
     /// "最高" stop, met by high-resolution lossless, where custom sources top
     /// out), and whether the spatial mix is wanted first.
-    struct Goal: Sendable, Equatable, Uaenable {
+    struct Goal: Sendable, Equatable, Codable {
         var wanted: AudioQuality
         var strict = false
         var spatial = false

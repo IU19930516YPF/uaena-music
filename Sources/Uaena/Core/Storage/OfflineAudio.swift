@@ -8,7 +8,7 @@ enum OfflineAudioError: Error, Equatable {
     case database(String)
 }
 
-enum OfflineAudioFormat: String, Uaenable, CaseIterable {
+enum OfflineAudioFormat: String, Codable, CaseIterable {
     case mp3, m4a, flac
     /// What LX Music also saves from custom sources: ADTS AAC, Ogg and WAV.
     case aac, ogg, wav
@@ -38,7 +38,7 @@ enum OfflineAudioFormat: String, Uaenable, CaseIterable {
 
 /// Stable identity excludes signed/expiring CDN URLs. An MD5 from the source
 /// identifies the expected representation; SHA256 is used for local filenames.
-struct OfflineAudioIdentity: Uaenable, Hashable {
+struct OfflineAudioIdentity: Codable, Hashable {
     let accountScope: String
     let trackID: Int
     let source: String
@@ -61,7 +61,7 @@ struct OfflineAudioIdentity: Uaenable, Hashable {
     }
 }
 
-struct OfflineAudioDescriptor: Uaenable, Equatable {
+struct OfflineAudioDescriptor: Codable, Equatable {
     let identity: OfflineAudioIdentity
     let byteCount: Int64
     let duration: TimeInterval
@@ -84,10 +84,10 @@ struct OfflineAudioResource {
     let url: URL
 }
 
-struct OfflineAudioRecord: Uaenable {
+struct OfflineAudioRecord: Codable {
     /// `partial` only appears in indexes written by earlier builds, which
     /// streamed audio into the store; it is retired on the next launch.
-    enum State: String, Uaenable { case partial, verifying, complete, missing, deleting }
+    enum State: String, Codable { case partial, verifying, complete, missing, deleting }
     let descriptor: OfflineAudioDescriptor
     var state: State = .verifying
     var retainedBy: Set<String> = []

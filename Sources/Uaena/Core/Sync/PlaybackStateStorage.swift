@@ -12,7 +12,7 @@ enum PlaybackStateStorage {
     }
     private static let pending = OSAllocatedUnfairLock(initialState: Pending())
 
-    static func save<T: Enuaenable>(_ state: T, to url: URL) {
+    static func save<T: Encodable>(_ state: T, to url: URL) {
         let schedule = pending.withLock {
             $0.snapshots[url] = { try JSONEncoder().encode(state) }
             guard !$0.scheduled else { return false }

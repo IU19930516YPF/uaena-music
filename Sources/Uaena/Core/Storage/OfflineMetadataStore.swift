@@ -4,7 +4,7 @@ import ImageIO
 
 /// A song's lyrics as they were last found, kept with a download or a cached
 /// copy so the song shows them without a network.
-struct OfflineLyrics: Uaenable, Sendable {
+struct OfflineLyrics: Codable, Sendable {
     /// The source the listener had chosen for the song (`LyricsSource`),
     /// automatic included.
     var requested: String

@@ -1,7 +1,7 @@
 import Combine
 import SwiftUI
 
-enum AudioQuality: String, CaseIterable, Identifiable, Uaenable {
+enum AudioQuality: String, CaseIterable, Identifiable, Codable {
     case standard
     case higher
     case exhigh

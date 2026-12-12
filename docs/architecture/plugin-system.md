@@ -180,7 +180,7 @@ module.exports.activate = function (uaena) {
 
 ### 4.2 宿主侧的适配
 
-- `MusicProvider` 从封闭枚举改为字符串结构体 `MusicProvider(rawValue:)`，`Uaenable` 编码不变。共享代码不再引用任何具体平台；五个旧 id 只出现在「旧平台编码表」（`LegacyPlatforms`：平铺键白名单、网易云正数 ID、旧钥匙串键）里，只用于读写旧数据。`PlatformRegistry` 从穷尽 `switch` 改为运行时注册表，由插件管理器填充。
+- `MusicProvider` 从封闭枚举改为字符串结构体 `MusicProvider(rawValue:)`，`Codable` 编码不变。共享代码不再引用任何具体平台；五个旧 id 只出现在「旧平台编码表」（`LegacyPlatforms`：平铺键白名单、网易云正数 ID、旧钥匙串键）里，只用于读写旧数据。`PlatformRegistry` 从穷尽 `switch` 改为运行时注册表，由插件管理器填充。
 - 偏好里保存的当前平台（`music.provider`）指向未安装的插件时，界面进入「未安装平台插件」空状态，不回退到某个默认平台。
 - 新增一个通用适配器 `ScriptPlatform`：遵循全部能力协议，每个方法把参数转成能力调用、把结果映射回呈现模型。插件没注册的能力不进 `PlatformDescriptor.endpoints`，界面按现有规则隐藏（「没登记的功能就隐藏」，不需要为 JS 插件改界面）。
 - 新增 `ScriptAudioSource`：遵循 `AudioSource`，供换源取流与聚合查询使用，替代 `CustomAudioSource` 与五个 `*AudioSource`。

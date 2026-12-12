@@ -32,7 +32,7 @@ actor SyncRepository {
     }
     private var decodedFiles: [String: CachedRecord] = [:]
     private var playbackStore: PlaybackSyncStore
-    private struct Manifest: Uaenable {
+    private struct Manifest: Codable {
         let application: String
         let schemaVersion: Int
     }
@@ -129,7 +129,7 @@ actor SyncRepository {
         NSFileCoordinator.addFilePresenter(observer)
     }
 
-    func read<Payload: Uaenable>(_ domain: Domain, as type: Payload.Type, connectionID: UUID) throws -> [SyncRecord<Payload>] {
+    func read<Payload: Codable>(_ domain: Domain, as type: Payload.Type, connectionID: UUID) throws -> [SyncRecord<Payload>] {
         let directory = try connectedDirectory(connectionID: connectionID)
         let devices: [URL] = try coordinate(directory, writing: false) { root in
             let devices = root.appendingPathComponent("Devices", isDirectory: true)
@@ -167,7 +167,7 @@ actor SyncRepository {
     /// Cache only successfully decoded content. File generations identify in-place
     /// edits; resource identity also detects atomic replacements. Providers without
     /// these identifiers compare bytes, rather than trusting timestamps or size.
-    func readRecord<Payload: Uaenable>(at url: URL) throws -> SyncRecord<Payload> {
+    func readRecord<Payload: Codable>(at url: URL) throws -> SyncRecord<Payload> {
         let key = fileKey(for: url)
         do {
             let values = try url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey,
@@ -200,7 +200,7 @@ actor SyncRepository {
     }
 
     /// The caller holds file coordination for the current item and its versions.
-    func readVersions<Payload: Uaenable>(at url: URL) throws -> [SyncRecord<Payload>] {
+    func readVersions<Payload: Codable>(at url: URL) throws -> [SyncRecord<Payload>] {
         let versions = NSFileVersion.unresolvedConflictVersionsOfItem(at: url) ?? []
         let records = try ([url] + versions.map(\.url)).map { version -> SyncRecord<Payload> in
             try readRecord(at: version)
@@ -308,13 +308,13 @@ actor SyncRepository {
     /// The connected folder's name, shown in settings.
     var directoryName: String? { directory?.lastPathComponent }
 
-    func write<Payload: Uaenable>(_ record: SyncRecord<Payload>, domain: Domain, connectionID: UUID) throws {
+    func write<Payload: Codable>(_ record: SyncRecord<Payload>, domain: Domain, connectionID: UUID) throws {
         let directory = try connectedDirectory(connectionID: connectionID)
         let file = directory.appendingPathComponent("Devices/\(record.id.uuidString)/\(domain.rawValue).json")
         try write(record, to: file)
     }
 
-    func write<Payload: Uaenable>(_ record: SyncRecord<Payload>, to file: URL) throws {
+    func write<Payload: Codable>(_ record: SyncRecord<Payload>, to file: URL) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         let data = try encoder.encode(record)

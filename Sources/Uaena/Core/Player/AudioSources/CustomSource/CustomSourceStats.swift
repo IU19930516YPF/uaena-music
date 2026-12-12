@@ -29,19 +29,19 @@ enum CustomSourcePriority: Int, Sendable {
 final class CustomSourceStats {
     static let shared = CustomSourceStats()
 
-    struct TokenStats: Uaenable, Equatable {
+    struct TokenStats: Codable, Equatable {
         var ok = 0
         var miss = 0
         var lastMiss: Date?
     }
 
-    struct PlatformStats: Uaenable, Equatable {
+    struct PlatformStats: Codable, Equatable {
         var ok = 0
         var miss = 0
         var tokens: [String: TokenStats] = [:]
     }
 
-    struct Entry: Uaenable, Equatable {
+    struct Entry: Codable, Equatable {
         var platforms: [String: PlatformStats] = [:]
         var lastUsed: Date?
     }

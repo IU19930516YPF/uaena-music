@@ -4,7 +4,7 @@ import Foundation
 /// values distinguish local edits from settings applied from another device.
 @MainActor
 final class PreferencesSync {
-    private struct LocalPreferences: Uaenable, Equatable {
+    private struct LocalPreferences: Codable, Equatable {
         var mergedPreferences: SyncedPreferences
         var lastObservedValues: [String: PreferenceValue]
 

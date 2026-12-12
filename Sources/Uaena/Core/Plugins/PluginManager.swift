@@ -5,7 +5,7 @@ import os.log
 
 /// How a plugin source takes part: everywhere, only for matching (streams and
 /// lyrics for other platforms' songs), or not at all (folia's three states).
-enum PluginSourceState: String, Uaenable, CaseIterable, Sendable {
+enum PluginSourceState: String, Codable, CaseIterable, Sendable {
     case enabled, matchOnly, disabled
 
     var title: String {
@@ -18,8 +18,8 @@ enum PluginSourceState: String, Uaenable, CaseIterable, Sendable {
 }
 
 /// One installed plugin, as the registry keeps it.
-struct InstalledPlugin: Uaenable, Identifiable, Hashable, Sendable {
-    enum Origin: Uaenable, Hashable, Sendable {
+struct InstalledPlugin: Codable, Identifiable, Hashable, Sendable {
+    enum Origin: Codable, Hashable, Sendable {
         case file(String)
         case url(String)
         case index(index: String, url: String)
@@ -79,8 +79,8 @@ struct StagedPlugin: Identifiable, Sendable {
 }
 
 /// A user-added plugin index (similar to an AltStore source).
-struct PluginIndex: Uaenable, Identifiable, Hashable, Sendable {
-    struct Entry: Uaenable, Hashable, Sendable, Identifiable {
+struct PluginIndex: Codable, Identifiable, Hashable, Sendable {
+    struct Entry: Codable, Hashable, Sendable, Identifiable {
         var id: String
         var name: String
         var version: String
@@ -175,7 +175,7 @@ final class PluginManager: ObservableObject {
     private static let trustsSyncedKey = "plugins.trustsSynced"
     private static let startingKey = "plugins.startingPlugin"
 
-    private struct Registry: Uaenable {
+    private struct Registry: Codable {
         var plugins: [InstalledPlugin] = []
         var states: [String: PluginSourceState] = [:]
         var indexes: [PluginIndex] = []
@@ -657,7 +657,7 @@ final class PluginManager: ObservableObject {
     }
 
     private nonisolated static func fetchIndex(_ url: URL) async throws -> PluginIndex {
-        struct Document: Deuaenable {
+        struct Document: Decodable {
             var name: String?
             var plugins: [PluginIndex.Entry]
         }
@@ -684,7 +684,7 @@ final class PluginManager: ObservableObject {
 
     /// Checks each plugin's own `updateURL` (`{ version, url, sha256 }`).
     func checkUpdateURLs() async {
-        struct Offer: Deuaenable { var version: String; var url: String; var sha256: String? }
+        struct Offer: Decodable { var version: String; var url: String; var sha256: String? }
         for plugin in plugins where !plugin.isDevelopment && updates[plugin.id] == nil {
             guard let address = plugin.manifest.updateURL, let url = URL(string: address), url.scheme == "https",
                   let data = try? await Self.download(url), let offer = try? JSONDecoder().decode(Offer.self, from: data),

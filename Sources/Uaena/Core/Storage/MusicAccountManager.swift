@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-struct MusicAccount: Uaenable, Identifiable {
+struct MusicAccount: Codable, Identifiable {
     let id: String
     let provider: MusicProvider
     let userID: String
@@ -75,7 +75,7 @@ final class MusicAccountManager: ObservableObject {
         var next = accounts.filter { $0.id != id }; next.append(item)
         try persist(next)
     }
-    struct LoginTransfer: Uaenable {
+    struct LoginTransfer: Codable {
         let format: String
         let version: Int
         let accounts: [MusicAccount]

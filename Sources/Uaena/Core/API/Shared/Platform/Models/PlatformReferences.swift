@@ -6,7 +6,7 @@ import Foundation
 //
 // Persisted JSON keeps the flat keys older versions write (`qqMid`,
 // `kugouHash`, `qishui`, …): see `ProviderSong` and `ProviderPlaylist`'s
-// Uaenable conformances, pinned by `PlatformGoldenTests`.
+// Codable conformances, pinned by `PlatformGoldenTests`.
 
 struct QQTrackReference: Hashable, Sendable {
     /// songmid: playback URLs and lyrics.
@@ -30,31 +30,31 @@ struct KugouTrackReference: Hashable, Sendable {
     var cloud: KugouCloudReference?
 }
 
-struct QishuiTrackReference: Uaenable, Hashable, Sendable {
+struct QishuiTrackReference: Codable, Hashable, Sendable {
     let trackID: String
     var albumID: String? = nil
     var artists: [ProviderArtist]? = nil
 }
 
-struct QishuiPlaylistReference: Uaenable, Hashable, Sendable {
+struct QishuiPlaylistReference: Codable, Hashable, Sendable {
     let playlistID: String
     let type: Int
     var radio: QishuiRadioReference? = nil
 }
 
-struct QishuiRadioReference: Uaenable, Hashable, Sendable {
+struct QishuiRadioReference: Codable, Hashable, Sendable {
     let flowType: Int
     let triggerInfo: String
 }
 
-struct BodianTrackReference: Uaenable, Hashable, Sendable {
+struct BodianTrackReference: Codable, Hashable, Sendable {
     let musicID: String
     var freeSign: String? = nil
     var albumID: String? = nil
     var artists: [ProviderArtist]? = nil
 }
 
-struct BodianPlaylistReference: Uaenable, Hashable, Sendable {
+struct BodianPlaylistReference: Codable, Hashable, Sendable {
     let playlistID: String
     /// Bodian's playlist source: 4 public, 5 the account's own lists, 6 album.
     let source: Int

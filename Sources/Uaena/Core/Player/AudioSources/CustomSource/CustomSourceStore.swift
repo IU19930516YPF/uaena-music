@@ -2,7 +2,7 @@ import Foundation
 import os.log
 
 /// One imported LX Music custom-source script.
-struct CustomSource: Uaenable, Identifiable, Hashable, Sendable {
+struct CustomSource: Codable, Identifiable, Hashable, Sendable {
     let id: String
     var name: String
     var summary: String

@@ -182,7 +182,7 @@ enum PluginModels {
     }
 
     /// The flat keys an old platform saved, as JSON, without the common fields.
-    private static func legacyFields<T: Enuaenable>(_ value: T) -> PluginData? {
+    private static func legacyFields<T: Encodable>(_ value: T) -> PluginData? {
         guard let data = try? JSONEncoder().encode(value),
               var object = try? JSONDecoder().decode(PluginData.self, from: data) else { return nil }
         for key in ["id", "name", "artists", "album", "coverURL", "duration", "source", "fee", "trackCount", "creatorName", "specialType"] {

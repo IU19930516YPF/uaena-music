@@ -3,12 +3,12 @@ import SwiftUI
 import AppKit
 import OSLog
 
-public struct UserShortcut: Uaenable, Equatable {
+public struct UserShortcut: Codable, Equatable {
     static let unassigned = UserShortcut(key: "", modifiers: [])
     public var key: String
     public var modifiers: ShortcutModifiers
 
-    public struct ShortcutModifiers: OptionSet, Uaenable, Equatable {
+    public struct ShortcutModifiers: OptionSet, Codable, Equatable {
         public let rawValue: Int
         public init(rawValue: Int) { self.rawValue = rawValue }
 
@@ -76,7 +76,7 @@ public struct UserShortcut: Uaenable, Equatable {
     }
 }
 
-public enum ShortcutAction: String, Uaenable, CaseIterable, Identifiable, Hashable {
+public enum ShortcutAction: String, Codable, CaseIterable, Identifiable, Hashable {
     case togglePlayPause
     case nextTrack
     case previousTrack
@@ -134,7 +134,7 @@ protocol GlobalShortcutRegistry {
 
 extension GlobalHotKeyManager: GlobalShortcutRegistry {}
 
-private struct ShortcutBindings: Uaenable, Equatable {
+private struct ShortcutBindings: Codable, Equatable {
     var app: [ShortcutAction: UserShortcut]
     var global: [ShortcutAction: UserShortcut]
 

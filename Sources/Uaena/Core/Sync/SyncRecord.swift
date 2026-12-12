@@ -1,7 +1,7 @@
 import Foundation
 
 /// Logical revisions make concurrent edits deterministic without trusting device clocks.
-struct SyncRevision: Uaenable, Comparable, Hashable {
+struct SyncRevision: Codable, Comparable, Hashable {
     let counter: UInt64
     let deviceID: UUID
 
@@ -13,7 +13,7 @@ struct SyncRevision: Uaenable, Comparable, Hashable {
 }
 
 /// Transport metadata is shared; validation and merge policies belong to each domain.
-struct SyncRecord<Payload: Uaenable>: Uaenable, Identifiable {
+struct SyncRecord<Payload: Codable>: Codable, Identifiable {
     let schemaVersion: Int
     let revision: SyncRevision
     let deviceName: String

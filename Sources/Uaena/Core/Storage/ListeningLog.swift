@@ -6,7 +6,7 @@ import UIKit
 #endif
 
 /// One stretch of listening to one song, on one device.
-struct ListeningEvent: Uaenable, Hashable, Identifiable {
+struct ListeningEvent: Codable, Hashable, Identifiable {
     /// Unique across devices, so logs merged from several devices never double count.
     let id: UUID
     let trackID: Int
@@ -29,8 +29,8 @@ struct ListeningEvent: Uaenable, Hashable, Identifiable {
 }
 
 /// The device a listening log was recorded on.
-struct ListeningDevice: Uaenable, Hashable, Identifiable {
-    enum Kind: String, Uaenable { case mac, iPhone, iPad, other }
+struct ListeningDevice: Codable, Hashable, Identifiable {
+    enum Kind: String, Codable { case mac, iPhone, iPad, other }
 
     let id: String
     var name: String
@@ -66,7 +66,7 @@ struct ListeningDevice: Uaenable, Hashable, Identifiable {
 /// One device's whole log: the unit that is saved, and that a sync service
 /// (WebDAV, iCloud Drive…) copies between devices. Each device only ever writes
 /// its own snapshot, so devices never overwrite each other's listening.
-struct ListeningLogSnapshot: Uaenable {
+struct ListeningLogSnapshot: Codable {
     static let currentFormat = 1
 
     var format = currentFormat

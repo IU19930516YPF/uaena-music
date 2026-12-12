@@ -9,7 +9,7 @@ final class LocalPlaybackHistory: ObservableObject {
     static let shared = LocalPlaybackHistory(file: UaenaPaths.applicationSupport.appendingPathComponent("playback-history.json"))
     nonisolated static let limit = 500
 
-    private struct Entry: Uaenable {
+    private struct Entry: Codable {
         let track: Track
         let playedAt: Date
     }

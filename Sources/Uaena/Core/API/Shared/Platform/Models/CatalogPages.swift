@@ -1,5 +1,5 @@
 /// Catalog pages every platform fills in: search results, playlist and
-/// artist pages, cloud drive listings. Their `Uaenable` keys follow the
+/// artist pages, cloud drive listings. Their `Codable` keys follow the
 /// shapes Uaena first read, and are kept so saved snapshots still decode.
 
 import Foundation
@@ -11,7 +11,7 @@ enum SearchKind: Int {
     case playlists = 1000
 }
 
-struct SearchPage: Deuaenable {
+struct SearchPage: Decodable {
     let songs: [Track]?
     let albums: [AlbumSummary]?
     let artists: [ArtistSummary]?
@@ -22,7 +22,7 @@ struct SearchPage: Deuaenable {
     let playlistCount: Int?
 }
 
-struct CloudPage: Deuaenable {
+struct CloudPage: Decodable {
     let data: [CloudSongItem]?
     let hasMore: Bool?
     /// Bytes; served as a number or a numeric string depending on account age.
@@ -48,38 +48,38 @@ struct CloudPage: Deuaenable {
     }
 }
 
-struct PlaylistDetailPage: Deuaenable {
+struct PlaylistDetailPage: Decodable {
     let playlist: PlaylistDetail
     let privileges: [TrackPrivilege]?
 }
 
-struct SongDetailPage: Deuaenable {
+struct SongDetailPage: Decodable {
     let songs: [Track]
     let privileges: [TrackPrivilege]?
 }
 
-struct ArtistPage: Deuaenable {
+struct ArtistPage: Decodable {
     let artist: ArtistSummary
     let hotSongs: [Track]
 }
 
-struct ArtistAlbumsPage: Deuaenable {
+struct ArtistAlbumsPage: Decodable {
     let hotAlbums: [AlbumSummary]
     let more: Bool?
 }
 
-struct AlbumSavedState: Deuaenable {
+struct AlbumSavedState: Decodable {
     let isSub: Bool?
     let subCount: Int?
 }
 
-struct CategoryPlaylistsPage: Deuaenable {
+struct CategoryPlaylistsPage: Decodable {
     let playlists: [PlaylistSummary]
     let total: Int?
     let more: Bool?
 }
 
-struct HighQualityPlaylistsPage: Deuaenable {
+struct HighQualityPlaylistsPage: Decodable {
     let playlists: [PlaylistSummary]
     let lasttime: Int?
     let more: Bool?
@@ -101,8 +101,8 @@ struct RadarPlaylist: Identifiable, Hashable {
 }
 
 /// The account page's counts: level, songs heard, follows and playlists.
-struct ProfileStatistics: Deuaenable {
-    struct Profile: Deuaenable {
+struct ProfileStatistics: Decodable {
+    struct Profile: Decodable {
         let follows: Int?
         let followeds: Int?
         let playlistCount: Int?

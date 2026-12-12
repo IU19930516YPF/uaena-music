@@ -20,7 +20,7 @@ import AppKit
 
 // MARK: - 识别结果与历史
 
-private struct UaenaRecognitionResult: Identifiable, Uaenable {
+private struct UaenaRecognitionResult: Identifiable, Codable {
     var id = UUID()
     var title: String
     var artist: String

@@ -88,7 +88,7 @@ struct PlatformGoldenTests {
 
     // MARK: Snapshot
 
-    static func object<T: Enuaenable>(_ value: T) throws -> Any {
+    static func object<T: Encodable>(_ value: T) throws -> Any {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         return try JSONSerialization.jsonObject(with: encoder.encode(value), options: [.fragmentsAllowed])
@@ -161,7 +161,7 @@ struct PlatformGoldenTests {
     /// What an older version wrote must decode and encode back to the same JSON.
     @Test func goldenJSONRoundTrips() throws {
         let golden = try Self.fixture()
-        func roundTrip<T: Uaenable>(_ type: T.Type, _ value: Any, _ label: String) throws {
+        func roundTrip<T: Codable>(_ type: T.Type, _ value: Any, _ label: String) throws {
             let data = try JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed])
             let decoded = try JSONDecoder().decode(T.self, from: data)
             #expect((try Self.object(decoded) as AnyObject).isEqual(value), "\(label) does not round-trip")

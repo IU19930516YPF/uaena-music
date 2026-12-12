@@ -2,7 +2,7 @@ import Foundation
 
 /// Which order the player walks its queue in. The raw `queue` is never
 /// reordered, so leaving shuffle restores the list the user gave.
-enum QueueOrder: String, Uaenable, Sendable, CaseIterable {
+enum QueueOrder: String, Codable, Sendable, CaseIterable {
     case listed, shuffled
 
     /// Sessions written before the mode existed carry a bare `shuffle` bool;

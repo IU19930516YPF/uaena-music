@@ -1,6 +1,6 @@
 import Foundation
 
-enum DownloadStatus: String, Uaenable {
+enum DownloadStatus: String, Codable {
     case queued, resolving, downloading, waitingNetwork, paused
     case verifying, complete, failed, unavailable, cancelled
 
@@ -31,7 +31,7 @@ enum DownloadStatus: String, Uaenable {
     var canResume: Bool { [.paused, .failed, .unavailable, .cancelled, .waitingNetwork].contains(self) }
 }
 
-struct DownloadJob: Uaenable, Identifiable {
+struct DownloadJob: Codable, Identifiable {
     let id: UUID
     let track: Track
     let quality: String
@@ -80,7 +80,7 @@ struct DownloadJob: Uaenable, Identifiable {
     }
 }
 
-struct DownloadCollection: Uaenable, Identifiable {
+struct DownloadCollection: Codable, Identifiable {
     let id: String
     let name: String
     let tracks: [Track]
@@ -95,7 +95,7 @@ struct OfflineLibraryTrack: Identifiable {
     var byteCount: Int64 { assets.reduce(0) { $0 + $1.descriptor.byteCount } }
 }
 
-struct DownloadCatalog: Uaenable {
+struct DownloadCatalog: Codable {
     var version = 1
     var revision: UInt64 = 0
     var jobs: [DownloadJob] = []

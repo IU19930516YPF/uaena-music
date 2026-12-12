@@ -1,7 +1,7 @@
 import Foundation
 
 /// Where the current queue came from — used for scrobbling and UI affordances.
-enum PlaySource: Uaenable, Equatable {
+enum PlaySource: Codable, Equatable {
     case playlist(Int)
     case album(Int)
     case artist(Int)

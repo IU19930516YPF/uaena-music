@@ -3,7 +3,7 @@ import Synchronization
 import Testing
 @testable import UaenaCore
 
-private struct DecodeProbe: Uaenable {
+private struct DecodeProbe: Codable {
     @TaskLocal static var onDecode: (@Sendable () -> Void)?
     let value: String
     init(_ value: String) { self.value = value }

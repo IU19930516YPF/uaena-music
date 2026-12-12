@@ -514,8 +514,8 @@ private enum SecondaryLyricKind {
     }
 }
 
-private struct YRCCredits: Deuaenable {
-    struct Item: Deuaenable {
+private struct YRCCredits: Decodable {
+    struct Item: Decodable {
         let text: String?
 
         private enum CodingKeys: String, CodingKey {

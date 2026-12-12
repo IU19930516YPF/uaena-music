@@ -9,7 +9,7 @@ import os.log
 actor BestOfferMemory {
     static let shared = BestOfferMemory()
 
-    struct Offer: Uaenable, Equatable {
+    struct Offer: Codable, Equatable {
         var goal: QualityRace.Goal
         /// The tier the winning stream served; nil when it was not known.
         var best: String?

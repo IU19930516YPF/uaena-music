@@ -6,7 +6,7 @@ import Foundation
 @MainActor
 final class PlatformCatalogStore {
     static let shared = PlatformCatalogStore()
-    struct Catalog: Uaenable, Sendable {
+    struct Catalog: Codable, Sendable {
         var songs: [Int: ProviderSong] = [:]
         var playlists: [Int: ProviderPlaylist] = [:]
         var artists: [Int: ProviderArtist] = [:]
@@ -131,7 +131,7 @@ final class PlatformCatalogStore {
             }
         }
     }
-    static func decode<T: Deuaenable>(_ type: T.Type = T.self, _ object: [String: Any]) throws -> T {
+    static func decode<T: Decodable>(_ type: T.Type = T.self, _ object: [String: Any]) throws -> T {
         try JSONDecoder().decode(type, from: JSONSerialization.data(withJSONObject: object))
     }
 

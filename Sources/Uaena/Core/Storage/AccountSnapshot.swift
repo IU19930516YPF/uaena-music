@@ -1,6 +1,6 @@
 import Foundation
 
-struct AccountSnapshot: Uaenable {
+struct AccountSnapshot: Codable {
     let authenticationFingerprint: String
     let profile: UserProfile
     let likedTrackIDs: Set<Int>

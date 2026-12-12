@@ -6,7 +6,7 @@ import Testing
 @Suite struct PlatformPagesTests {
     private struct Offline: Error {}
 
-    private func decode<T: Deuaenable>(_ type: T.Type, _ object: [String: Any]) throws -> T {
+    private func decode<T: Decodable>(_ type: T.Type, _ object: [String: Any]) throws -> T {
         try JSONDecoder().decode(type, from: JSONSerialization.data(withJSONObject: object))
     }
 

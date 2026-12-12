@@ -4,7 +4,7 @@ import Foundation
 /// One script, one platform and one LX tier: the download address the user
 /// picked from the source list. A job that carries it asks that script again
 /// on every attempt, instead of racing all sources.
-struct CustomSourcePin: Uaenable, Hashable, Sendable {
+struct CustomSourcePin: Codable, Hashable, Sendable {
     let sourceID: String
     let sourceName: String
     let platform: String

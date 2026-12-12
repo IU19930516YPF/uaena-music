@@ -111,7 +111,7 @@ enum PluginArchive {
     }
 
     /// An author's Ed25519 signature over `digest(of:)`.
-    struct Signature: Uaenable, Equatable, Sendable {
+    struct Signature: Codable, Equatable, Sendable {
         /// Raw 32-byte public key, base64.
         var publicKey: String
         /// Signature over the UTF-8 hex digest, base64.

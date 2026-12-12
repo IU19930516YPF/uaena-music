@@ -2,7 +2,7 @@ import Foundation
 
 /// Queue metadata changes independently of the playhead. Each published snapshot
 /// is immutable and is named by the checkpoint's queue revision.
-struct PlaybackQueueSnapshot: Uaenable, Equatable {
+struct PlaybackQueueSnapshot: Codable, Equatable {
     let accountID: Int?
     let queue: [Track]
     let orderedQueue: [Track]
@@ -73,7 +73,7 @@ struct PlaybackQueueSnapshot: Uaenable, Equatable {
     }
 }
 
-struct PlaybackCheckpoint: Uaenable {
+struct PlaybackCheckpoint: Codable {
     let accountID: Int?
     let queueRevision: UUID
     let currentIndex: Int

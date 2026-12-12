@@ -36,7 +36,7 @@ enum ProviderAudioQuality: String, CaseIterable, Identifiable {
 /// 歌曲来源：发出它的平台。
 typealias ProviderSongSource = MusicProvider
 
-struct KugouCloudReference: Hashable, Uaenable, Sendable {
+struct KugouCloudReference: Hashable, Codable, Sendable {
     let ownerID: String
     let fileID: String
     let audioID: String
@@ -44,7 +44,7 @@ struct KugouCloudReference: Hashable, Uaenable, Sendable {
     let byteCount: Int64
 }
 
-struct ProviderSong: Identifiable, Hashable, Uaenable, Sendable {
+struct ProviderSong: Identifiable, Hashable, Codable, Sendable {
     let id: Int
     let name: String
     let artists: String
@@ -202,7 +202,7 @@ struct ProviderSong: Identifiable, Hashable, Uaenable, Sendable {
 }
 
 /// 歌手搜索结果（网易云 / QQ音乐通用）
-struct ProviderArtist: Identifiable, Hashable, Uaenable, Sendable {
+struct ProviderArtist: Identifiable, Hashable, Codable, Sendable {
     let id: String
     let name: String
     let coverURL: URL?
@@ -210,7 +210,7 @@ struct ProviderArtist: Identifiable, Hashable, Uaenable, Sendable {
 }
 
 /// 专辑搜索结果（网易云 / QQ音乐通用）
-struct ProviderAlbum: Identifiable, Hashable, Uaenable, Sendable {
+struct ProviderAlbum: Identifiable, Hashable, Codable, Sendable {
     let id: String
     let name: String
     let artistName: String
@@ -221,7 +221,7 @@ struct ProviderAlbum: Identifiable, Hashable, Uaenable, Sendable {
     var releaseDateMS: Int? = nil
 }
 
-struct ProviderPlaylist: Identifiable, Hashable, Uaenable, Sendable {
+struct ProviderPlaylist: Identifiable, Hashable, Codable, Sendable {
     /// The playlist's handles on its platform, which is its source.
     var reference: PlatformPlaylistReference
     var ownerID: String? = nil

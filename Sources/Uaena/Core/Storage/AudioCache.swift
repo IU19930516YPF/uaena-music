@@ -1,6 +1,6 @@
 import Foundation
 
-enum AudioCacheSource: Uaenable, Equatable, Sendable {
+enum AudioCacheSource: Codable, Equatable, Sendable {
     /// The track's own platform, whichever it is (the name predates the others).
     case netease
     /// Served by another platform or a custom source, named for display.
@@ -39,7 +39,7 @@ enum AudioCacheSource: Uaenable, Equatable, Sendable {
     }
 }
 
-struct AudioCacheMetadata: Uaenable, Equatable, Sendable {
+struct AudioCacheMetadata: Codable, Equatable, Sendable {
     let trackID: Int
     let requestedQuality: String
     let servedQuality: String?

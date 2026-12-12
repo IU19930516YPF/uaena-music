@@ -3,7 +3,7 @@ import Foundation
 /// A plugin or a plugin index as it sits in the sync folder. The package
 /// itself is a file of its own, named by its digest.
 struct SyncedPlugin: SyncedItem {
-    struct Package: Uaenable, Equatable, Sendable {
+    struct Package: Codable, Equatable, Sendable {
         var version: String
         var digest: String
         var origin: InstalledPlugin.Origin
@@ -18,7 +18,7 @@ struct SyncedPlugin: SyncedItem {
 
     static func indexID(_ url: String) -> String { "index:" + url }
 
-    private struct Content: Enuaenable {
+    private struct Content: Encodable {
         let digest: String?
         let approved: Bool?
         let states: [String: PluginSourceState]?

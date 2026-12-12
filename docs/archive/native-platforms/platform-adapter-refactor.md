@@ -217,7 +217,7 @@ enum PlatformRegistry {
 
 前面各阶段完成后，`NeteaseAPI` 里只剩网易云自己的实现和一行转发。本阶段把它彻底降为一个普通平台。
 
-1. **共用类型移出命名空间**：`NeteaseAPI.SearchType`、`SearchResult`、`PlaylistDetailResponse`、`CloudResponse`、`ArtistResponse`、`ArtistAlbumsResponse`、`SongDetailResponse` 等被其他平台共用的类型（共 14 个，`Netease/` 之外引用约 45 处）移到 `Shared/Platform/Models/`。名称和 `Uaenable` 键不变；过渡期在 `NeteaseAPI` 内保留 `typealias`，阶段结束时删除。`HomeDiscoverySlot`（现在定义在 `NeteaseHomeDiscovery.swift`，却包含 `bodian(moduleType:)`）同样移到 `Shared`。
+1. **共用类型移出命名空间**：`NeteaseAPI.SearchType`、`SearchResult`、`PlaylistDetailResponse`、`CloudResponse`、`ArtistResponse`、`ArtistAlbumsResponse`、`SongDetailResponse` 等被其他平台共用的类型（共 14 个，`Netease/` 之外引用约 45 处）移到 `Shared/Platform/Models/`。名称和 `Codable` 键不变；过渡期在 `NeteaseAPI` 内保留 `typealias`，阶段结束时删除。`HomeDiscoverySlot`（现在定义在 `NeteaseHomeDiscovery.swift`，却包含 `bodian(moduleType:)`）同样移到 `Shared`。
 2. **拆分 `NeteaseAPI`**：网易云的请求与解析留在 `Netease/`（`NeteaseClient` 与按功能分开的接口文件），`NeteasePlatform` 遵循各能力子协议。只有网易云有的能力（评论写入、心动模式、雷达歌单、听歌统计、云盘上传、账号同步）放进网易云专属扩展，界面通过能力检查访问。
 3. **迁移调用方**：`Netease/` 之外 43 个文件、163 处 `NeteaseAPI.xxx` 调用改为 `MusicLibrary.xxx`（跨平台能力）或 `NeteasePlatform.shared.xxx`（网易云专属能力）。按文件分批进行，每批独立提交。
 4. **删除守卫**：所有请求都经 `MusicLibrary` 分发到正确的适配器后，59 处 `requireNetease()` 失去作用，随最后一批迁移一起删除；`MusicProviderContext.authenticationKey` 中对网易云的特判改为由适配器提供指纹。
@@ -228,7 +228,7 @@ enum PlatformRegistry {
 `ProviderSong` 平铺了 QQ（`qqMid`、`qqMediaMid`、`qqAlbumMID`、`qqArtistReferences`）和酷狗（`kugouHash`、`kugouAlbumAudioId`、`kugouMixSongID`、`kugouAlbumId`、`kugouQualityHashes`、`kugouCloud`）的字段，平台文件夹之外约 79 处读取；`ProviderPlaylist` 也有 `qqDirectoryID`、`isQQRadio` 和 7 个 `kugou*` 字段。
 
 1. **内存模型**：新增 `QQTrackReference`、`KugouTrackReference`，与已有的 `QishuiTrackReference`、`BodianTrackReference` 一起归入 `enum PlatformTrackReference`。`ProviderSong` 只保存一个 `reference`，`source` 由它推导。歌单同理，新增 `PlatformPlaylistReference`。
-2. **编码不变**：`ProviderSong` / `ProviderPlaylist` 手写 `Uaenable`，编码时写出与现在完全相同的平铺键（`qqMid`、`kugouHash`、`qishui`、`bodian`…），解码时从这些键组装引用。阶段 0 的金样测试保证新旧版本可以互读。
+2. **编码不变**：`ProviderSong` / `ProviderPlaylist` 手写 `Codable`，编码时写出与现在完全相同的平铺键（`qqMid`、`kugouHash`、`qishui`、`bodian`…），解码时从这些键组装引用。阶段 0 的金样测试保证新旧版本可以互读。
 3. **过渡**：先加计算属性 `reference`，所有读取方改用它；然后把平铺的存储属性改为由 `reference` 计算的兼容属性；最后删除兼容属性。每一步都能单独编译。
 4. **使用方**：`identityKey`、`AudioSourceQuery`、`KugouPlaybackReporter`、`CustomAudioSource`、歌词匹配（`AlternativeLyricsAPI`、`AMLLLyricsAPI`）、下载页改为读取引用；需要平台句柄的地方由适配器从引用中取出，共享代码不再认识 `qqMid`、`kugouHash` 这类字段。
 5. **顺序**：本阶段与阶段 2–6 没有依赖，可以在阶段 1 之后的任意时间插入。建议放在阶段 5 之前完成，这样阶段 5 改造 `AudioSourceQuery` 时可以直接使用引用。

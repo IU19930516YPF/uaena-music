@@ -2,7 +2,7 @@ import Foundation
 
 /// A queue cursor identifies an occurrence, including duplicate songs. A separate
 /// current track covers play-next entries and personal FM, outside the main queue.
-struct PlaybackSession: Uaenable, Equatable {
+struct PlaybackSession: Codable, Equatable {
     let accountID: Int?
     let queue: [Track]
     let orderedQueue: [Track]
@@ -36,7 +36,7 @@ struct PlaybackSession: Uaenable, Equatable {
 extension PlaybackSession {
     /// One song table serves all queue occurrences. Full Track equality keeps
     /// distinct metadata for the same song ID instead of silently replacing it.
-    private struct Snapshot: Uaenable {
+    private struct Snapshot: Codable {
         let tracks: [Track]
         let queue: [Int]
         let orderedQueue: [Int]

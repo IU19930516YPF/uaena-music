@@ -38,7 +38,7 @@ The rendered diagrams predate `CollectionSync`: where they show `LoginSync`, rea
 Every sync file uses the same envelope:
 
 ```swift
-struct SyncRecord<Payload: Uaenable>: Uaenable, Identifiable {
+struct SyncRecord<Payload: Codable>: Codable, Identifiable {
     let schemaVersion: Int // Format version
     let revision: SyncRevision // Logical revision (global monotonic counter + deviceID)
     let deviceName: String // Device name (shown in the UI)

@@ -3,7 +3,7 @@ import Synchronization
 import Testing
 @testable import UaenaCore
 
-private struct CheckpointWriteProbe: Enuaenable {
+private struct CheckpointWriteProbe: Encodable {
     let value: Int
     let onEncode: (Int) -> Void
 

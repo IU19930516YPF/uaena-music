@@ -3,7 +3,7 @@
 import Foundation
 import zlib
 
-struct LyricsSource: RawRepresentable, Hashable, Uaenable, Identifiable, Sendable {
+struct LyricsSource: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
     let rawValue: String
 
     init?(rawValue: String) {
