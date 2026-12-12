@@ -16,6 +16,10 @@ enum SettingsPage: Hashable {
     case runLog
     case about
     case licenses
+    case uaenaBackground
+    case uaenaKaraoke
+    case uaenaEqualizer
+    case uaenaRecognition
 }
 
 /// The settings root: account management in place, everything else one level down.
@@ -57,6 +61,13 @@ struct SettingsView: View {
             }
 
             Section {
+                SettingsPageLink(page: .uaenaBackground, title: "自定义背景", systemImage: "photo.on.rectangle.angled")
+                SettingsPageLink(page: .uaenaKaraoke, title: "K歌", systemImage: "mic")
+                SettingsPageLink(page: .uaenaEqualizer, title: "音效均衡", systemImage: "slider.horizontal.3")
+                SettingsPageLink(page: .uaenaRecognition, title: "听歌识曲", systemImage: "waveform.and.magnifyingglass")
+            }
+
+            Section {
                 SettingsPageLink(page: .storage, title: "存储空间", systemImage: "internaldrive")
                 SyncSettingsLink()
             }
@@ -92,6 +103,10 @@ struct SettingsPageView: View {
         case .runLog: RunLogView()
         case .about: AboutSettingsPage()
         case .licenses: OpenSourceLicensesView()
+        case .uaenaBackground: UaenaBackgroundSettingsView(pageKey: "global", pageTitle: "全局")
+        case .uaenaKaraoke: UaenaKaraokeView()
+        case .uaenaEqualizer: UaenaEqualizerView()
+        case .uaenaRecognition: UaenaRecognitionView()
         }
     }
 }

@@ -122,6 +122,7 @@ struct MainWindow: View {
     @State private var homePath: [Destination] = []
     @State private var searchPath: [Destination] = []
     @State private var libraryPath: [Destination] = []
+    @State private var xiangshengPath: [Destination] = []
     @State private var searchFocusRequested = false
     @State private var showLogin = false
     @State private var coverFlowAnimatesSlide = true
@@ -140,6 +141,7 @@ struct MainWindow: View {
         switch tab {
         case .home: return $homePath
         case .search: return $searchPath
+        case .xiangsheng: return $xiangshengPath
         case .library: return $libraryPath
         }
     }
@@ -508,6 +510,7 @@ struct MainWindow: View {
                 tabPage(.search, width: size.width) {
                     SearchView(query: "", focusRequested: $searchFocusRequested).id(accountSession.sessionRevision)
                 }
+                tabPage(.xiangsheng, width: size.width) { UaenaXiangshengView() }
                 tabPage(.library, width: size.width) { LibraryView(showLogin: $showLogin) }
             }
             // iPad pages fill their window, which already hides a tab pushed
@@ -609,6 +612,7 @@ struct MainWindow: View {
         let scrollSection: SidebarItem = switch tab {
         case .home: .home
         case .search: .search
+        case .xiangsheng: .home
         case .library: .account
         }
         return NavigationStack(path: path) {
@@ -776,6 +780,7 @@ struct MainWindow: View {
         switch tab {
         case .home: homePath = []
         case .search: searchPath = []
+        case .xiangsheng: xiangshengPath = []
         case .library: libraryPath = []
         }
     }

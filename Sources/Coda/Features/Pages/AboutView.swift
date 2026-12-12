@@ -39,11 +39,6 @@ struct AboutSections: View {
                 AboutLinkRow(title: "版本发布", systemImage: "shippingbox", detail: nil, url: url)
             }
 
-            NavigationLink(value: Destination.settings(.licenses)) {
-                Label("开源许可与致谢", systemImage: "doc.text")
-            }
-            .pageFormNavigationRow()
-
             Button {
                 showsDisclaimer = true
             } label: {
@@ -55,7 +50,7 @@ struct AboutSections: View {
         } header: {
             SettingsPageHeader("关于")
         } footer: {
-            Text("Coda 是开源的第三方音乐播放器，以 GNU AGPL v3.0 发布，使用并参考了多个开源项目。内容版权归原权利人所有。")
+            Text("Uaena Music 为私人使用的第三方音乐播放器。内容版权归原权利人所有。")
         }
     }
 }

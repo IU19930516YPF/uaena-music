@@ -2,7 +2,7 @@ import QuartzCore
 import SwiftUI
 
 enum IOSTab: Hashable {
-    case home, search, library
+    case home, search, xiangsheng, library
 }
 
 extension IOSTab {
@@ -10,6 +10,7 @@ extension IOSTab {
     static let barItems: [GlassTabBar.Item] = [
         .init(tab: .home, title: "推荐", icon: "house"),
         .init(tab: .search, title: "探索", icon: "safari"),
+        .init(tab: .xiangsheng, title: "相声", icon: "theatermasks"),
         .init(tab: .library, title: "音乐库", icon: NavigationSymbol.library),
     ]
 }
