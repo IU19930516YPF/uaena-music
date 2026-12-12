@@ -5,6 +5,8 @@
     <key>CADisableMinimumFrameDurationOnPhone</key>
     <true/>
     <!-- The share sheet's 存储图像 for the listening report card. -->
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Uaena Music 需要使用麦克风进行 K歌录音与听歌识曲。</string>
     <key>NSPhotoLibraryAddUsageDescription</key>
     <string>用于将听歌报告图片存储到照片。</string>
     <!-- An empty UILaunchScreen opts the app into native full-screen rendering
@@ -21,15 +23,15 @@
     <array>
         <string>audio</string>
     </array>
-    <!-- .codaplugin packages (Settings ▸ 插件 ▸ 从文件安装). Without this the
+    <!-- .uaenaplugin packages (Settings ▸ 插件 ▸ 从文件安装). Without this the
          file picker sees them as an unknown type and greys them out. -->
     <key>UTExportedTypeDeclarations</key>
     <array>
         <dict>
             <key>UTTypeIdentifier</key>
-            <string>wow.caicai.coda.plugin</string>
+            <string>app.uaena.music.plugin</string>
             <key>UTTypeDescription</key>
-            <string>Coda Plugin</string>
+            <string>Uaena Plugin</string>
             <key>UTTypeConformsTo</key>
             <array>
                 <string>public.zip-archive</string>
@@ -39,13 +41,14 @@
             <dict>
                 <key>public.filename-extension</key>
                 <array>
+                    <string>uaenaplugin</string>
                     <string>codaplugin</string>
                 </array>
             </dict>
         </dict>
     </array>
     <!-- Expose the app's Documents folder in the Files app (On My iPhone ▸
-         Coda) so a downloaded update IPA is findable and can be imported into
+         Uaena) so a downloaded update IPA is findable and can be imported into
          a signing tool. (#73, #50) -->
     <key>UIFileSharingEnabled</key>
     <true/>
@@ -59,10 +62,10 @@
     <!-- Custom keys cannot come from INFOPLIST_KEY_ build settings (Xcode only
          maps keys it knows), so they are declared here and expanded from
          Config/AppIdentity.xcconfig at build time. -->
-    <key>CodaReleaseRepository</key>
-    <string>$(CODA_REPOSITORY)</string>
-    <key>CodaDeveloperName</key>
-    <string>$(CODA_DEVELOPER_NAME)</string>
+    <key>UaenaReleaseRepository</key>
+    <string>$(UAENA_REPOSITORY)</string>
+    <key>UaenaDeveloperName</key>
+    <string>$(UAENA_DEVELOPER_NAME)</string>
     <!-- CarPlay is deliberately absent from this file. UISupportsCarPlay and the
          CPTemplateApplicationSceneSessionRoleApplication scene declaration are injected
          into a generated copy of this plist by `make configure-carplay`, because the

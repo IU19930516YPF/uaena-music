@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds Coda with SwiftPM and wraps the product into a .app bundle.
+# Builds Uaena with SwiftPM and wraps the product into a .app bundle.
 # Usage: Scripts/build-app.sh [debug|release]
 set -euo pipefail
 
@@ -9,7 +9,7 @@ cd "$ROOT"
 
 CONF="${1:-debug}"
 source "$ROOT/Scripts/app-identity.sh"
-BUNDLE_ID="${CODA_BUILD_BUNDLE_ID:-$BUNDLE_ID}"
+BUNDLE_ID="${UAENA_BUILD_BUNDLE_ID:-$BUNDLE_ID}"
 # Version resolution: environment > version.env > defaults.
 ENV_MARKETING_VERSION="${MARKETING_VERSION:-}"
 ENV_BUILD_NUMBER="${BUILD_NUMBER:-}"
@@ -20,7 +20,7 @@ BUILD_NUMBER="1"
 [ -n "$ENV_BUILD_NUMBER" ] && BUILD_NUMBER="$ENV_BUILD_NUMBER"
 
 SPARKLE_FEED_URL="https://github.com/$REPO/releases/latest/download/appcast.xml"
-SPARKLE_PUBLIC_ED_KEY="${CODA_SPARKLE_PUBLIC_ED_KEY:-}"
+SPARKLE_PUBLIC_ED_KEY="${UAENA_SPARKLE_PUBLIC_ED_KEY:-}"
 
 BUILD_DIR="$ROOT/.build/app"
 APP_BUNDLE="$BUILD_DIR/$APP_NAME.app"
@@ -94,8 +94,8 @@ mkdir -p "$APP_BUNDLE/Contents/Frameworks"
 cp -a "$SPARKLE_FW" "$APP_BUNDLE/Contents/Frameworks/"
 
 # Localization tables → Bundle.main
-cp "$ROOT/Sources/Coda/Resources/PrivacyInfo.xcprivacy" "$APP_BUNDLE/Contents/Resources/"
-for lproj in "$ROOT"/Sources/Coda/Resources/*.lproj; do
+cp "$ROOT/Sources/Uaena/Resources/PrivacyInfo.xcprivacy" "$APP_BUNDLE/Contents/Resources/"
+for lproj in "$ROOT"/Sources/Uaena/Resources/*.lproj; do
   [ -d "$lproj" ] && cp -R "$lproj" "$APP_BUNDLE/Contents/Resources/"
 done
 
@@ -114,8 +114,8 @@ if [ -d "$ICON_SOURCE" ]; then
   SHARED_ASSETS="$BUILD_DIR/SharedAssets.xcassets"
   mkdir -p "$SHARED_ASSETS"
   for asset in CollectionStar FavoriteHeart FavoriteHeartFilled HeartPulse PlaylistAddNetease PlaylistAddQQ PlaylistAddKugou PlaylistAddQishui PlaylistAddBodian PlaylistClose PlaylistConfirm LyricsLanguages LyricsRomaji LyricsTimingEarlier LyricsTimingReset LyricsTimingLater; do
-    if [ -d "$ROOT/ios/CodaIOS/Assets.xcassets/$asset.imageset" ]; then
-      cp -R "$ROOT/ios/CodaIOS/Assets.xcassets/$asset.imageset" "$SHARED_ASSETS/"
+    if [ -d "$ROOT/ios/UaenaIOS/Assets.xcassets/$asset.imageset" ]; then
+      cp -R "$ROOT/ios/UaenaIOS/Assets.xcassets/$asset.imageset" "$SHARED_ASSETS/"
     fi
   done
   xcrun actool "$ICON_SOURCE" "$SHARED_ASSETS" \
@@ -167,7 +167,7 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST
     <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
-    <key>NSHumanReadableCopyright</key><string>© 2026 Coda contributors; based on Kumone © 2026 missuo</string>
+    <key>NSHumanReadableCopyright</key><string>© 2026 Uaena contributors; based on Kumone © 2026 missuo</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSAppTransportSecurity</key>
@@ -177,8 +177,8 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST
     <key>UTExportedTypeDeclarations</key>
     <array>
         <dict>
-            <key>UTTypeIdentifier</key><string>wow.caicai.coda.plugin</string>
-            <key>UTTypeDescription</key><string>Coda Plugin</string>
+            <key>UTTypeIdentifier</key><string>app.uaena.music.plugin</string>
+            <key>UTTypeDescription</key><string>Uaena Plugin</string>
             <key>UTTypeConformsTo</key>
             <array>
                 <string>public.zip-archive</string>
@@ -187,16 +187,16 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST
             <key>UTTypeTagSpecification</key>
             <dict>
                 <key>public.filename-extension</key>
-                <array><string>codaplugin</string></array>
+                <array><string>uaenaplugin</string></array>
             </dict>
         </dict>
     </array>
-    <key>CodaGitCommit</key><string>$GIT_COMMIT</string>
+    <key>UaenaGitCommit</key><string>$GIT_COMMIT</string>
     <key>SUFeedURL</key><string>$SPARKLE_FEED_URL</string>
     <key>SUPublicEDKey</key><string>$SPARKLE_PUBLIC_ED_KEY</string>
     <key>SUEnableAutomaticChecks</key><false/>
-    <key>CodaReleaseRepository</key><string>$REPO</string>
-    <key>CodaDeveloperName</key><string>$DEVELOPER_NAME</string>
+    <key>UaenaReleaseRepository</key><string>$REPO</string>
+    <key>UaenaDeveloperName</key><string>$DEVELOPER_NAME</string>
 </dict>
 </plist>
 PLIST

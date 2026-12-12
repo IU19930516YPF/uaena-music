@@ -16,5 +16,5 @@
 - [ui-spacing-typography-audit.md](ui-spacing-typography-audit.md)
 - [yesplaymusic-netease-api-comparison.md](yesplaymusic-netease-api-comparison.md)
 - [native-platforms](native-platforms/README.md)：移除内置平台前的接口与接入文档
-- [coda-migration.md](coda-migration.md)：Kumone 到 Coda 的迁移与命名对照
+- [uaena-migration.md](uaena-migration.md)：Kumone 到 Uaena 的迁移与命名对照
 - [validation.md](validation.md)：迁移验证与部署记录

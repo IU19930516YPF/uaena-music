@@ -2,7 +2,7 @@
 
 [返回历史记录](../README.md)
 
-2026-12-10 起 Coda 不再内置音乐平台，以下文档描述的是移除前的实现。接口路径、签名方式与返回结构对维护插件仍有参考价值，但其中的 Swift 文件已不在仓库里。当前设计见[插件系统方案](../../architecture/plugin-system.md)和[平台插件开发说明书](../../../PluginSDK/GUIDE.md)。
+2026-12-10 起 Uaena 不再内置音乐平台，以下文档描述的是移除前的实现。接口路径、签名方式与返回结构对维护插件仍有参考价值，但其中的 Swift 文件已不在仓库里。当前设计见[插件系统方案](../../architecture/plugin-system.md)和[平台插件开发说明书](../../../PluginSDK/GUIDE.md)。
 
 - [official-api](official-api/README.md)：五个平台的官方接口说明
 - [music-platforms.md](music-platforms.md)：四平台能力与账号管理、会员接口、实测记录

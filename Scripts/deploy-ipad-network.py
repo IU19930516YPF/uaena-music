@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install Coda Dev over an explicitly selected Network transport; never launch it.
+"""Install Uaena Dev over an explicitly selected Network transport; never launch it.
 
 Requires the locally installed pymobiledevice3 package. No USB fallback or pairing changes.
 """
@@ -18,11 +18,11 @@ async def deploy(app: Path, udid: str) -> None:
         info = plistlib.load(stream)
     configuration = Path(__file__).resolve().parent.parent / 'Config/AppIdentity.xcconfig'
     identity = next(line.split('=', 1)[1].strip() for line in configuration.read_text().splitlines()
-                    if line.startswith('CODA_BUNDLE_IDENTIFIER ='))
+                    if line.startswith('UAENA_BUNDLE_IDENTIFIER ='))
     # Real devices use .dev2: the free team can no longer register .dev (expired App ID).
     expected = identity + '.dev2'
     if info.get('CFBundleIdentifier') != expected:
-        raise RuntimeError('Expected a signed Coda Dev app bundle')
+        raise RuntimeError('Expected a signed Uaena Dev app bundle')
     device = await usbmux.select_device(udid, connection_type='Network')
     if device is None:
         raise RuntimeError('iPad Network connection unavailable; USB fallback is disabled')
@@ -37,13 +37,13 @@ async def deploy(app: Path, udid: str) -> None:
 
 
 def default_udid() -> "str | None":
-    if os.environ.get('CODA_IPAD_UDID'):
-        return os.environ['CODA_IPAD_UDID']
+    if os.environ.get('UAENA_IPAD_UDID'):
+        return os.environ['UAENA_IPAD_UDID']
     env = Path(__file__).resolve().parent.parent / '.env.local'
     if env.exists():
         for line in env.read_text().splitlines():
             key, _, value = line.partition('=')
-            if key.strip() == 'CODA_IPAD_UDID' and value.strip():
+            if key.strip() == 'UAENA_IPAD_UDID' and value.strip():
                 return value.strip()
     return None
 
@@ -52,10 +52,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('app', type=Path)
     parser.add_argument('--device', default=default_udid(),
-                        help='iPad UDID; defaults to CODA_IPAD_UDID from the environment or .env.local')
+                        help='iPad UDID; defaults to UAENA_IPAD_UDID from the environment or .env.local')
     args = parser.parse_args()
     if not args.device:
-        parser.error('set CODA_IPAD_UDID in .env.local or pass --device')
+        parser.error('set UAENA_IPAD_UDID in .env.local or pass --device')
     asyncio.run(asyncio.wait_for(deploy(args.app, args.device), timeout=240))
 
 

@@ -24,7 +24,7 @@
 
 追加自然结束检查：由 `AVAudioPlayerDelegate.audioPlayerDidFinishPlaying` 确认成功结束，而不是仅以进度达到曲目时长判定结束；本次真实推进 202,076 毫秒，`completed=true`，开始、历史、结束均应答成功，历史回读确认。结束后约四分钟的只读核对结果仍为 `initialCount=2`、`finalCount=2`，故在线检查明确因 `rankingConfirmed=false` 失败。尚不能确认 CSCC 事件已被听歌排行收录，也没有证据把未入账直接归因为服务端延迟。未通过历史累计次数重算替代官方排行，未重复补报已发出的事件。
 
-此前直接打开 `/Applications/Coda Dev.app` 验证播放、暂停、继续、切歌及正常退出时发现的资源 ID / 上报 ID 混用，已通过专用 `kugouMixSongID` 修正；历史写入应答后约 4 秒确认了服务端新时间戳。127 项本地协议、生命周期、ID 分离、历史/排行/云盘及下载回归检查通过；本地检查不替代在线入账验证。
+此前直接打开 `/Applications/Uaena Dev.app` 验证播放、暂停、继续、切歌及正常退出时发现的资源 ID / 上报 ID 混用，已通过专用 `kugouMixSongID` 修正；历史写入应答后约 4 秒确认了服务端新时间戳。127 项本地协议、生命周期、ID 分离、历史/排行/云盘及下载回归检查通过；本地检查不替代在线入账验证。
 
 ## 接口与语义
 
@@ -57,7 +57,7 @@
 只读网络集成检查可在 Mac 上显式运行：
 
 ```sh
-CODA_KUGOU_LIBRARY_LIVE_AUDIT=1 swift test --filter KugouLibraryLiveTests
+UAENA_KUGOU_LIBRARY_LIVE_AUDIT=1 swift test --filter KugouLibraryLiveTests
 ```
 
 该检查通过系统钥匙串读取当前酷狗账号，只查询历史/排行/云盘，并下载一个临时音频文件验证；不启动客户端播放、不写平台数据，也不运行 iPhone/iPad 自动化。不会输出 token、账号 ID 或签名 URL。
@@ -65,12 +65,12 @@ CODA_KUGOU_LIBRARY_LIVE_AUDIT=1 swift test --filter KugouLibraryLiveTests
 真实播放写入检查与上述只读检查分开：
 
 ```sh
-CODA_KUGOU_REPORT_LIVE_AUDIT=1 swift test --filter KugouPlaybackReportLiveTests
+UAENA_KUGOU_REPORT_LIVE_AUDIT=1 swift test --filter KugouPlaybackReportLiveTests
 ```
 
 该检查会在 Mac 静音播放 65 秒真实音频，并提交一次历史及开始/结束事件，核对服务端回读；它会改变该账号的真实播放记录。若 CSCC 不可达或回读仍未确认，检查保留失败，不用“本地测试通过”替代线上成功。
 
-需要核对自然结束时，可额外指定 `CODA_KUGOU_REPORT_FULL_TRACK=1`。该模式真实播放完整音频，保留引擎实测进度，不用总时长补造收听时间；结束后最多约四分钟只读核对历史和排行，并输出上报应答、前后次数与实际毫秒数。未见增量仍判为未通过，不重传事件。
+需要核对自然结束时，可额外指定 `UAENA_KUGOU_REPORT_FULL_TRACK=1`。该模式真实播放完整音频，保留引擎实测进度，不用总时长补造收听时间；结束后最多约四分钟只读核对历史和排行，并输出上报应答、前后次数与实际毫秒数。未见增量仍判为未通过，不重传事件。
 
 当前账号云盘为空，已验证空云盘和容量读取；非空歌曲列表、播放地址参数与所有者检查由夹具覆盖，非空真实云盘播放仍需实际歌曲验证。
 
@@ -92,7 +92,7 @@ CODA_KUGOU_REPORT_LIVE_AUDIT=1 swift test --filter KugouPlaybackReportLiveTests
 写入检查会改动账号云盘，需显式运行（优先读取开发版登录）：
 
 ```sh
-CODA_KUGOU_CLOUD_LIVE_AUDIT=1 CODA_KUGOU_CLOUD_FILE=/path/to/song.flac swift test --filter KugouCloudChangesLiveTests
+UAENA_KUGOU_CLOUD_LIVE_AUDIT=1 UAENA_KUGOU_CLOUD_FILE=/path/to/song.flac swift test --filter KugouCloudChangesLiveTests
 ```
 
 若文件已在云盘中，检查拒绝运行，避免删除原有副本。

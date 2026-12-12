@@ -29,7 +29,7 @@
 
 ## 2. 目标与非目标
 
-**最终形态**：Coda 只负责界面与呈现，定义一套与平台无关的呈现模型；每个平台接入后，把自己的数据映射成这套模型。界面只认识呈现模型，不认识具体平台。映射范围包括首页推荐模块、搜索、账号（资料、会员、创建与收藏的歌单、喜欢的歌曲）、最近播放、听歌排行、榜单、详情页、评论、歌词与播放地址。
+**最终形态**：Uaena 只负责界面与呈现，定义一套与平台无关的呈现模型；每个平台接入后，把自己的数据映射成这套模型。界面只认识呈现模型，不认识具体平台。映射范围包括首页推荐模块、搜索、账号（资料、会员、创建与收藏的歌单、喜欢的歌曲）、最近播放、听歌排行、榜单、详情页、评论、歌词与播放地址。
 
 **目标**
 
@@ -58,7 +58,7 @@
 
 ### 4.0 呈现模型
 
-呈现模型是 Coda 与平台之间唯一的数据契约，放在 `Shared/Platform/Models/`：
+呈现模型是 Uaena 与平台之间唯一的数据契约，放在 `Shared/Platform/Models/`：
 
 | 领域 | 呈现模型 | 说明 |
 | --- | --- | --- |
@@ -217,7 +217,7 @@ enum PlatformRegistry {
 
 前面各阶段完成后，`NeteaseAPI` 里只剩网易云自己的实现和一行转发。本阶段把它彻底降为一个普通平台。
 
-1. **共用类型移出命名空间**：`NeteaseAPI.SearchType`、`SearchResult`、`PlaylistDetailResponse`、`CloudResponse`、`ArtistResponse`、`ArtistAlbumsResponse`、`SongDetailResponse` 等被其他平台共用的类型（共 14 个，`Netease/` 之外引用约 45 处）移到 `Shared/Platform/Models/`。名称和 `Codable` 键不变；过渡期在 `NeteaseAPI` 内保留 `typealias`，阶段结束时删除。`HomeDiscoverySlot`（现在定义在 `NeteaseHomeDiscovery.swift`，却包含 `bodian(moduleType:)`）同样移到 `Shared`。
+1. **共用类型移出命名空间**：`NeteaseAPI.SearchType`、`SearchResult`、`PlaylistDetailResponse`、`CloudResponse`、`ArtistResponse`、`ArtistAlbumsResponse`、`SongDetailResponse` 等被其他平台共用的类型（共 14 个，`Netease/` 之外引用约 45 处）移到 `Shared/Platform/Models/`。名称和 `Uaenable` 键不变；过渡期在 `NeteaseAPI` 内保留 `typealias`，阶段结束时删除。`HomeDiscoverySlot`（现在定义在 `NeteaseHomeDiscovery.swift`，却包含 `bodian(moduleType:)`）同样移到 `Shared`。
 2. **拆分 `NeteaseAPI`**：网易云的请求与解析留在 `Netease/`（`NeteaseClient` 与按功能分开的接口文件），`NeteasePlatform` 遵循各能力子协议。只有网易云有的能力（评论写入、心动模式、雷达歌单、听歌统计、云盘上传、账号同步）放进网易云专属扩展，界面通过能力检查访问。
 3. **迁移调用方**：`Netease/` 之外 43 个文件、163 处 `NeteaseAPI.xxx` 调用改为 `MusicLibrary.xxx`（跨平台能力）或 `NeteasePlatform.shared.xxx`（网易云专属能力）。按文件分批进行，每批独立提交。
 4. **删除守卫**：所有请求都经 `MusicLibrary` 分发到正确的适配器后，59 处 `requireNetease()` 失去作用，随最后一批迁移一起删除；`MusicProviderContext.authenticationKey` 中对网易云的特判改为由适配器提供指纹。
@@ -228,7 +228,7 @@ enum PlatformRegistry {
 `ProviderSong` 平铺了 QQ（`qqMid`、`qqMediaMid`、`qqAlbumMID`、`qqArtistReferences`）和酷狗（`kugouHash`、`kugouAlbumAudioId`、`kugouMixSongID`、`kugouAlbumId`、`kugouQualityHashes`、`kugouCloud`）的字段，平台文件夹之外约 79 处读取；`ProviderPlaylist` 也有 `qqDirectoryID`、`isQQRadio` 和 7 个 `kugou*` 字段。
 
 1. **内存模型**：新增 `QQTrackReference`、`KugouTrackReference`，与已有的 `QishuiTrackReference`、`BodianTrackReference` 一起归入 `enum PlatformTrackReference`。`ProviderSong` 只保存一个 `reference`，`source` 由它推导。歌单同理，新增 `PlatformPlaylistReference`。
-2. **编码不变**：`ProviderSong` / `ProviderPlaylist` 手写 `Codable`，编码时写出与现在完全相同的平铺键（`qqMid`、`kugouHash`、`qishui`、`bodian`…），解码时从这些键组装引用。阶段 0 的金样测试保证新旧版本可以互读。
+2. **编码不变**：`ProviderSong` / `ProviderPlaylist` 手写 `Uaenable`，编码时写出与现在完全相同的平铺键（`qqMid`、`kugouHash`、`qishui`、`bodian`…），解码时从这些键组装引用。阶段 0 的金样测试保证新旧版本可以互读。
 3. **过渡**：先加计算属性 `reference`，所有读取方改用它；然后把平铺的存储属性改为由 `reference` 计算的兼容属性；最后删除兼容属性。每一步都能单独编译。
 4. **使用方**：`identityKey`、`AudioSourceQuery`、`KugouPlaybackReporter`、`CustomAudioSource`、歌词匹配（`AlternativeLyricsAPI`、`AMLLLyricsAPI`）、下载页改为读取引用；需要平台句柄的地方由适配器从引用中取出，共享代码不再认识 `qqMid`、`kugouHash` 这类字段。
 5. **顺序**：本阶段与阶段 2–6 没有依赖，可以在阶段 1 之后的任意时间插入。建议放在阶段 5 之前完成，这样阶段 5 改造 `AudioSourceQuery` 时可以直接使用引用。
@@ -286,8 +286,8 @@ enum PlatformRegistry {
 已落实：
 
 - 适配器：五个平台各有 `<平台>Platform`，按能力子协议（`PlatformCapabilities.swift`）提供读取、写入、播放、音质、播放上报、云盘、探索分类、首页与搜索关键词；能力与 `endpoints` 的双向一致由 `PlatformCapabilityTests` 保证，网易云也在其中。
-- 两层能力：统一入口只询问面向 Coda 模型的能力（`PlatformPlaylistPages`、`PlatformChartPages`、`PlatformStreams`、`PlatformLikes`、`PlatformSongComments` 等）。返回平台模型的适配器遵循细化协议（`PlatformPlaylistReading`、`PlatformPlayback`、`PlatformFavorites`……），由目录 `PlatformCatalogStore` 映射成 Coda 的 ID；网易云的 ID 就是 Coda 的 ID，直接作答（`NeteasePlatform+Library.swift`）。
-- 呈现：Coda 定义首页模块（`HomeModule`、`HomeFeedBlock`）、探索货架（`ExploreShelf`）、搜索、详情、雷达歌单与账号统计模型（`CatalogPages.swift`），平台只做映射；界面中的平台差异改为描述字段（`PlatformDescriptor`），包括账号凭证指纹（`sessionFingerprint`）与「我喜欢的音乐」常驻（`likedSongsAlwaysAvailable`）。
+- 两层能力：统一入口只询问面向 Uaena 模型的能力（`PlatformPlaylistPages`、`PlatformChartPages`、`PlatformStreams`、`PlatformLikes`、`PlatformSongComments` 等）。返回平台模型的适配器遵循细化协议（`PlatformPlaylistReading`、`PlatformPlayback`、`PlatformFavorites`……），由目录 `PlatformCatalogStore` 映射成 Uaena 的 ID；网易云的 ID 就是 Uaena 的 ID，直接作答（`NeteasePlatform+Library.swift`）。
+- 呈现：Uaena 定义首页模块（`HomeModule`、`HomeFeedBlock`）、探索货架（`ExploreShelf`）、搜索、详情、雷达歌单与账号统计模型（`CatalogPages.swift`），平台只做映射；界面中的平台差异改为描述字段（`PlatformDescriptor`），包括账号凭证指纹（`sessionFingerprint`）与「我喜欢的音乐」常驻（`likedSongsAlwaysAvailable`）。
 - 引用：歌曲、歌单只保存一个 `PlatformTrackReference` / `PlatformPlaylistReference`，`AudioSourceQuery` 同样携带引用；持久化 JSON 不变（金样测试）。
 - 统一入口：`MusicLibrary`（`MusicLibrary+Routing.swift`）先按 ID 所属平台切换，再询问当前平台的能力，没有任何平台分支；平台不提供时抛出 `unsupported`，不再把其他平台的歌曲发给网易云（修复了歌词、不感兴趣、FM 垃圾桶、心动模式缺少判断的问题）。
 - 播放上报：网易云的播放记录与酷狗的上报同为 `PlatformPlayReporter`，`PlayerService` 不再区分平台。

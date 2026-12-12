@@ -6,7 +6,7 @@
 
 ## 组成
 
-| 文件（`Sources/Coda/Core/Player/AutoMix/`） | 作用 |
+| 文件（`Sources/Uaena/Core/Player/AutoMix/`） | 作用 |
 | --- | --- |
 | `AudioPlaybackEngine.swift` | 两端共用的播放引擎：两条 `AudioPlaybackDeck`，当前轨对外回调，备用轨只向过渡控制器汇报 |
 | `AutoMixDeckTransitionController.swift` | 过渡执行：装载备用轨、淡化、低频交换、速度匹配、在过渡中点交接 |

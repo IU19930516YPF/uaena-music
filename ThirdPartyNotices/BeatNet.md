@@ -1,7 +1,7 @@
 # BeatNet model notice
 
-Coda includes MeloX's Core ML conversion of the generic BeatNet model by
-Mojtaba Heydari, compiled to `Sources/Coda/Core/Player/AutoMix/BeatNet/BeatNetBDA.mlmodelc`
+Uaena includes MeloX's Core ML conversion of the generic BeatNet model by
+Mojtaba Heydari, compiled to `Sources/Uaena/Core/Player/AutoMix/BeatNet/BeatNetBDA.mlmodelc`
 with `xcrun coremlcompiler compile`.
 
 - Source: https://github.com/mjhydri/BeatNet
@@ -14,7 +14,7 @@ with `xcrun coremlcompiler compile`.
 - Changes (by MeloX): the PyTorch network was exported as a fixed 32-second
   Core ML ML Program with FP16 compute precision. The model returns beat and
   downbeat activation probabilities; feature extraction and temporal decoding
-  run in Coda's adaptation of MeloX's AutoMix analyzer. Coda only recompiled
+  run in Uaena's adaptation of MeloX's AutoMix analyzer. Uaena only recompiled
   the package; the weights are unchanged.
 
 The full license text is available at:

@@ -1,8 +1,8 @@
-# Coda 平台插件开发说明书
+# Uaena 平台插件开发说明书
 
-适用于插件格式 1（`"coda": 1`）、Coda 0.1.6。本文以宿主的实际实现为准，2026-12-12 核对。
+适用于插件格式 1（`"uaena": 1`）、Uaena 0.1.6。本文以宿主的实际实现为准，2026-12-12 核对。
 
-- 完整类型定义：[`coda.d.ts`](coda.d.ts)
+- 完整类型定义：[`uaena.d.ts`](uaena.d.ts)
 - 可直接运行的示例：[`sample/`](sample)
 - 设计背景：[插件系统方案](../docs/architecture/plugin-system.md)（其中部分接口是规划，尚未实现，写插件时以本文和类型定义为准）
 
@@ -27,17 +27,17 @@
 
 ## 1. 插件能做什么
 
-Coda 本身不带任何音乐平台，也没有官方插件。搜索、播放、歌词、登录、歌单、首页、榜单、评论、云盘都由第三方插件提供，同一个插件包在 Mac、iPhone、iPad 上通用。
+Uaena 本身不带任何音乐平台，也没有官方插件。搜索、播放、歌词、登录、歌单、首页、榜单、评论、云盘都由第三方插件提供，同一个插件包在 Mac、iPhone、iPad 上通用。
 
-插件只交数据，不画界面。它声明自己实现了哪些「能力」，Coda 据此显示对应功能；没实现的功能自动隐藏。所以可以先只做搜索和播放，以后再逐项补。
+插件只交数据，不画界面。它声明自己实现了哪些「能力」，Uaena 据此显示对应功能；没实现的功能自动隐藏。所以可以先只做搜索和播放，以后再逐项补。
 
 一个插件声明一个或多个 `source`，常见有三种：
 
-| 类型 | 需要实现 | 在 Coda 里的表现 |
+| 类型 | 需要实现 | 在 Uaena 里的表现 |
 | --- | --- | --- |
 | 音乐平台 | `search@1`、`playback.audio@1`，其余按需 | 作为平台出现；同时也能为其他平台的歌换源 |
 | 纯音源 | 只有 `playback.audio@1`，并设 `foreignSongs: true` | 不作为平台显示，直接拿到别家的歌去取流 |
-| 歌词来源 | `search@1` 加 `lyrics@1` | Coda 先用它搜索匹配，再取歌词；建议用户设为「只用于匹配」 |
+| 歌词来源 | `search@1` 加 `lyrics@1` | Uaena 先用它搜索匹配，再取歌词；建议用户设为「只用于匹配」 |
 
 用户在「设置 → 插件」里为每个 source 选择三种状态：**启用**、**只用于匹配**（不作为平台显示，只提供音源和歌词）、**停用**。
 
@@ -49,7 +49,7 @@ Coda 本身不带任何音乐平台，也没有官方插件。搜索、播放、
 
 ```json
 {
-  "coda": 1,
+  "uaena": 1,
   "id": "hello-music",
   "name": "你好音乐",
   "version": "1.0.0",
@@ -69,7 +69,7 @@ Coda 本身不带任何音乐平台，也没有官方插件。搜索、播放、
 `index.js`：
 
 ```js
-module.exports.activate = function (coda) {
+module.exports.activate = function (uaena) {
   function toSong(item) {
     return {
       id: String(item.trackId),
@@ -82,15 +82,15 @@ module.exports.activate = function (coda) {
     };
   }
 
-  coda.sources.register({
+  uaena.sources.register({
     id: 'hello-music',
     capabilities: {
       'search@1': {
         async searchSongs(keyword, limit, offset) {
-          const res = await coda.net.fetch('https://itunes.apple.com/search', {
+          const res = await uaena.net.fetch('https://itunes.apple.com/search', {
             query: { term: keyword, media: 'music', entity: 'song', limit: String(limit + offset) },
           });
-          if (!res.ok) throw coda.sources.error('network', 'HTTP ' + res.status);
+          if (!res.ok) throw uaena.sources.error('network', 'HTTP ' + res.status);
           const rows = (await res.json()).results.filter((r) => r.previewUrl);
           return { items: rows.slice(offset, offset + limit).map(toSong), hasMore: rows.length >= limit + offset };
         },
@@ -98,7 +98,7 @@ module.exports.activate = function (coda) {
       'playback.audio@1': {
         qualities: ['standard'],
         async getAudioSource(song, quality) {
-          if (!song.data.preview) throw coda.sources.error('no-stream', '这首歌没有试听片段');
+          if (!song.data.preview) throw uaena.sources.error('no-stream', '这首歌没有试听片段');
           return { url: song.data.preview, quality: 'standard', format: 'm4a' };
         },
       },
@@ -107,10 +107,10 @@ module.exports.activate = function (coda) {
 };
 ```
 
-在 Coda 仓库目录下用 DEBUG 构建加载它：
+在 Uaena 仓库目录下用 DEBUG 构建加载它：
 
 ```bash
-CODA_PLUGIN_DEV_DIR=~/hello-music swift run
+UAENA_PLUGIN_DEV_DIR=~/hello-music swift run
 ```
 
 在「设置 → 插件」能看到它标着「开发」并处于「运行中」，就可以去搜索了。
@@ -123,17 +123,17 @@ CODA_PLUGIN_DEV_DIR=~/hello-music swift run
 
 | 字段 | 必填 | 说明 |
 | --- | --- | --- |
-| `coda` | 是 | 插件格式版本，固定为 `1` |
+| `uaena` | 是 | 插件格式版本，固定为 `1` |
 | `id` | 是 | 插件 id，小写字母、数字、`-`，最长 64 个字符。更新时靠它识别同一个插件，发布后不要改 |
 | `name` | 是 | 名称。可以是字符串，或按语言给出：`{ "zh-Hans": "…", "en": "…" }` |
 | `version` | 是 | `主.次.修订`，例如 `1.2.0`。`-` 之后的预发布后缀不参与比较 |
 | `main` | 是 | 入口脚本，相对路径，以 `.js` 结尾，不能含 `..` |
 | `sources` | 是 | 至少一个，见下表 |
 | `permissions` | 否 | 用到的权限，见下文 |
-| `hosts` | 否 | 允许 `coda.net` 访问的域名。不写等于一个都不能访问 |
+| `hosts` | 否 | 允许 `uaena.net` 访问的域名。不写等于一个都不能访问 |
 | `secrets` | 否 | 要使用的钥匙串槽位名 |
-| `host` | 否 | 支持的 Coda 版本范围，如 `">=0.1.0 <1"`，多个条件用空格分开、同时满足 |
-| `locales` | 否 | 字符串表所在文件夹，见 `coda.i18n` |
+| `host` | 否 | 支持的 Uaena 版本范围，如 `">=0.1.0 <1"`，多个条件用空格分开、同时满足 |
+| `locales` | 否 | 字符串表所在文件夹，见 `uaena.i18n` |
 | `legacy` | 否 | 承接旧版本保存的登录，见[第 8 节](#承接旧版本的登录) |
 | `author`、`description` | 否 | 安装确认页和详情页显示 |
 | `repository`、`bugs` | 否 | 详情页的「项目主页」「反馈问题」 |
@@ -151,17 +151,17 @@ CODA_PLUGIN_DEV_DIR=~/hello-music swift run
 | `mark.palette` | 否 | 四个同色系颜色 `#RRGGBB`，不足四个会退回灰色 |
 | `enableNotice` | 否 | 启用前要提醒用户的一句话，例如「只能播放 30 秒试听」 |
 
-不提供有效的 `glyph` 时，Coda 用 `shortName` 的首字符加圆环代替。`netease`、`qq`、`kugou`、`qishui`、`bodian` 五个 id 有内置图形，可以不写。
+不提供有效的 `glyph` 时，Uaena 用 `shortName` 的首字符加圆环代替。`netease`、`qq`、`kugou`、`qishui`、`bodian` 五个 id 有内置图形，可以不写。
 
 **权限**
 
 | 权限 | 开放的 API |
 | --- | --- |
-| `net` | `coda.net.*` |
-| `storage` | `coda.storage` |
-| `secrets` | `coda.secrets`（读写自己的槽位） |
-| `ui.web` | `coda.ui.openWebSession` |
-| `files.pick` | `coda.files.pick` |
+| `net` | `uaena.net.*` |
+| `storage` | `uaena.storage` |
+| `secrets` | `uaena.secrets`（读写自己的槽位） |
+| `ui.web` | `uaena.ui.openWebSession` |
+| `files.pick` | `uaena.files.pick` |
 
 没声明就调用会抛 `permission-denied`。其余 API 不需要权限。
 
@@ -174,10 +174,10 @@ CODA_PLUGIN_DEV_DIR=~/hello-music swift run
 脚本运行在 JavaScriptCore 里，不是 Node，也不是浏览器。
 
 - **没有** `require`、`process`、`fs`、`Buffer`、`crypto`、`AbortController`、`structuredClone`、`performance`、`FormData`、`Blob`、`XMLHttpRequest`。
-- **有** `fetch`（等同 `coda.net.fetch`）、`Headers`、`URL`、`URLSearchParams`、`TextEncoder` / `TextDecoder`、`atob` / `btoa`、`setTimeout` / `setInterval`、`queueMicrotask`、`console`，以及 `Intl` 等语言内置对象。
+- **有** `fetch`（等同 `uaena.net.fetch`）、`Headers`、`URL`、`URLSearchParams`、`TextEncoder` / `TextDecoder`、`atob` / `btoa`、`setTimeout` / `setInterval`、`queueMicrotask`、`console`，以及 `Intl` 等语言内置对象。
 - 入口必须是**单个普通脚本**，用 `module.exports.activate` 导出。写 `export` 会直接报语法错误。
-- Coda 支持 iOS 16，语法不要超出 Safari 16 的范围。
-- iOS 上没有 JIT，逐字节循环很慢。哈希、加解密、压缩一律用 `coda.crypto` 和 `coda.codec`，它们由原生代码执行。
+- Uaena 支持 iOS 16，语法不要超出 Safari 16 的范围。
+- iOS 上没有 JIT，逐字节循环很慢。哈希、加解密、压缩一律用 `uaena.crypto` 和 `uaena.codec`，它们由原生代码执行。
 
 用 TypeScript 或多文件开发时，用打包工具输出 CommonJS 单文件，例如 esbuild：
 
@@ -204,11 +204,11 @@ npx esbuild src/index.ts --bundle --format=cjs --platform=neutral --target=safar
 
 ## 5. 注册与生命周期
 
-入口导出 `activate(coda)`，为清单里的每个 source 调用一次 `coda.sources.register`。请在第一个 `await` 之前注册，网络请求放到能力被调用时再做，否则会拖慢应用启动。
+入口导出 `activate(uaena)`，为清单里的每个 source 调用一次 `uaena.sources.register`。请在第一个 `await` 之前注册，网络请求放到能力被调用时再做，否则会拖慢应用启动。
 
 ```js
-module.exports.activate = function (coda) {
-  const handle = coda.sources.register({
+module.exports.activate = function (uaena) {
+  const handle = uaena.sources.register({
     id: 'my-music',
     capabilities: { /* 能力 id → 实现对象 */ },
     // 可选：当前能否提供服务，例如还缺某项配置
@@ -248,7 +248,7 @@ module.exports.activate = function (coda) {
 }
 ```
 
-- **`id` 要稳定且唯一。** Coda 用「平台 id + 歌曲 id」生成内部编号，收藏、历史、下载都引用它。没有 `id` 的条目会被直接丢弃，不报错。
+- **`id` 要稳定且唯一。** Uaena 用「平台 id + 歌曲 id」生成内部编号，收藏、历史、下载都引用它。没有 `id` 的条目会被直接丢弃，不报错。
 - **大整数 id 用字符串。** 超过 2^53 的数字在 JavaScript 里会丢精度。
 - **带上歌手和专辑的 `id`，** 否则从歌曲跳转不到歌手页和专辑页。
 - **`durationMs` 尽量准确。** 换源和歌词匹配都会比较时长。
@@ -384,11 +384,11 @@ module.exports.activate = function (coda) {
 
 平台返回失败时一定要抛错。正常返回就表示已经生效，界面会据此更新。
 
-### `coda.home@1` 首页
+### `uaena.home@1` 首页
 
 | 成员 | 说明 |
 | --- | --- |
-| `blocks`（常量） | `[{ slot, title, layout, requiresLogin, optional }]`，`layout` 为 `songs` 或 `playlists`；`slot` 自己命名，`playlists`、`trending`、`newSongs`、`radios`、`regional` 是 Coda 已有的名字 |
+| `blocks`（常量） | `[{ slot, title, layout, requiresLogin, optional }]`，`layout` 为 `songs` 或 `playlists`；`slot` 自己命名，`playlists`、`trending`、`newSongs`、`radios`、`regional` 是 Uaena 已有的名字 |
 | `getHomeFeed(refresh)` | 以 `slot` 为键的对象，值是 `Song[]` 或 `Playlist[]`，与 `layout` 一致 |
 | `modules`（常量） | 首页模块顺序：`similar`、`scenes`、`albums`、`artists`，或上面的 `slot`。不写时为：相似歌曲、全部 `blocks`、新碟、热门歌手（后两项和相似歌曲只在有对应能力时出现） |
 | `getHomeSongs(areaId)` | 按地区的歌曲：0 全部、7 华语、96 欧美、8 日本、16 韩国 |
@@ -397,12 +397,12 @@ module.exports.activate = function (coda) {
 | `getListeningScenes()` | `[{ title, mode, sceneId }]` 听歌场景 |
 | `getSceneFeed(request)` | `{ songs, state }`，场景或电台的连续播放；返回更新后的 `state`，下次会带回来 |
 
-### `coda.charts@1` 排行榜
+### `uaena.charts@1` 排行榜
 
 - `getToplists()` → `Playlist[]`。点开榜单时调用 `catalog@1.getPlaylistDetail`，两者要一起实现。
 - `getToplistPreview(chart)` → `Song[]` 或 `[{ song, previousRank, growthRatio }]`，宿主取前 10 条。
 
-### `coda.browse@1` 浏览
+### `uaena.browse@1` 浏览
 
 | 成员 | 返回 |
 | --- | --- |
@@ -413,7 +413,7 @@ module.exports.activate = function (coda) {
 | `getDailyCollections()` | `Playlist[]`；不提供时用推荐歌单代替 |
 | `getRadarPlaylists()` | `Playlist[]`，可带 `subtitle` |
 
-### `coda.comments@1` 评论
+### `uaena.comments@1` 评论
 
 | 成员 | 说明 |
 | --- | --- |
@@ -424,16 +424,16 @@ module.exports.activate = function (coda) {
 
 评论形状：`{ id, content, time, likedCount, liked, user: { id, nickname, avatarUrl }, replyTo: { nickname, content } }`，`time` 为毫秒时间戳。评论 `id` 必须是整数（可写成字符串）：非整数 id 会被换成内部编号，点赞、回复、删除时插件拿到的就不是原来的 id。
 
-### `coda.cloud@1` 云盘
+### `uaena.cloud@1` 云盘
 
 | 成员 | 说明 |
 | --- | --- |
 | `getCloudTracks()` | `{ items: [{ song, cloudId, fileSize }], size, maxSize }`，大小以字节计。调用时没有分页参数，需一次取全 |
-| `uploadCloudFile(file)` | `file` 是文件句柄，配合 `coda.files.describe` 和 `coda.net.upload` 使用 |
+| `uploadCloudFile(file)` | `file` 是文件句柄，配合 `uaena.files.describe` 和 `uaena.net.upload` 使用 |
 | `deleteCloudTrack(song, cloudId)` | `cloudId` 是列表里给出的值，可能为 `null` |
 | `listsUnmatchedFiles`（常量） | 列表含没匹配到歌曲的文件时设为 `true`，这类条目写 `{ fileId, fileName }` |
 
-### `coda.stats@1` 听歌统计
+### `uaena.stats@1` 听歌统计
 
 - `getPlayRanking(userId, week)` → `[{ song, playCount }]`；`userId` 为 `null` 表示当前账号，`week` 为 `true` 表示最近一周。
 - 平台有自己的统计周期时，用常量 `periods: [{ title, value }]` 加 `getListeningRank(period)`。
@@ -495,14 +495,14 @@ module.exports.activate = function (coda) {
 
 **续期。** 凭证会过期的平台实现 `refreshSession(credentials)`，返回 `{ credentials, nextCheckSeconds }`。不需要更新时省略 `credentials`；`nextCheckSeconds` 会被限制在 60–3600 秒之间，不返回则不再定时检查。
 
-**会员。** `getMembership(credentials)` 返回 `{ name, isMember, profile }`。`name` 目前只识别 Coda 已有的名称：`汽水会员`、`波点会员`、`波点大会员`、`音乐包`、`黑胶VIP`、`黑胶SVIP`、`绿钻`、`豪华绿钻`、`超级会员`、`VIP会员`、`豪华VIP`、`超级VIP`、`非会员`、`会员状态未知`。其他名称显示为「会员状态未知」，`isMember: false` 显示为「非会员」。
+**会员。** `getMembership(credentials)` 返回 `{ name, isMember, profile }`。`name` 目前只识别 Uaena 已有的名称：`汽水会员`、`波点会员`、`波点大会员`、`音乐包`、`黑胶VIP`、`黑胶SVIP`、`绿钻`、`豪华绿钻`、`超级会员`、`VIP会员`、`豪华VIP`、`超级VIP`、`非会员`、`会员状态未知`。其他名称显示为「会员状态未知」，`isMember: false` 显示为「非会员」。
 
 ### 网页验证
 
-`coda.ui.openWebSession` 会打开一个独立的网页窗口，等到指定 Cookie 出现或到达指定地址后关闭，并返回全部 Cookie。它可用于平台的安全验证等场景：
+`uaena.ui.openWebSession` 会打开一个独立的网页窗口，等到指定 Cookie 出现或到达指定地址后关闭，并返回全部 Cookie。它可用于平台的安全验证等场景：
 
 ```js
-const { cookies, url } = await coda.ui.openWebSession({
+const { cookies, url } = await uaena.ui.openWebSession({
   url: 'https://example.com/verify',
   title: '安全验证',
   finish: { cookie: 'session_id', urlPrefix: 'https://example.com/done' },
@@ -513,7 +513,7 @@ const { cookies, url } = await coda.ui.openWebSession({
 
 ### 承接旧版本的登录
 
-旧版 Coda 内置过 `netease`、`qq`、`kugou`、`qishui`、`bodian` 五个平台。使用这些 source id 的插件会接管用户已有的歌单、历史、下载和账号。歌曲 `data` 里会出现旧字段，例如 QQ 音乐的 `qqMid`，插件要能处理。`netease` 的数字 id 会直接作为内部编号，须保持为正整数。
+旧版 Uaena 内置过 `netease`、`qq`、`kugou`、`qishui`、`bodian` 五个平台。使用这些 source id 的插件会接管用户已有的歌单、历史、下载和账号。歌曲 `data` 里会出现旧字段，例如 QQ 音乐的 `qqMid`，插件要能处理。`netease` 的数字 id 会直接作为内部编号，须保持为正整数。
 
 还要读取旧的钥匙串条目时，在清单里声明：
 
@@ -521,7 +521,7 @@ const { cookies, url } = await coda.ui.openWebSession({
 "legacy": { "kugou": { "keychain": ["beans.kugou.auth.v2"] } }
 ```
 
-用户同意后，用 `coda.secrets.legacy('beans.kugou.auth.v2')` 读取，只读。用户可以拒绝，此时调用会抛错，要有退路。
+用户同意后，用 `uaena.secrets.legacy('beans.kugou.auth.v2')` 读取，只读。用户可以拒绝，此时调用会抛错，要有退路。
 
 ## 9. 播放与加密音频
 
@@ -565,7 +565,7 @@ return { url, quality: 'lossless', encryption: { scheme: 'qmc', key: ekey } };
 
 ### 为其他平台的歌取流
 
-**平台插件**不用额外处理：Coda 用 `searchSongs` 搜索，比对歌名、歌手和时长，再把匹配的歌交给 `getAudioSource`。
+**平台插件**不用额外处理：Uaena 用 `searchSongs` 搜索，比对歌名、歌手和时长，再把匹配的歌交给 `getAudioSource`。
 
 **纯音源插件**设 `foreignSongs: true` 后，`getAudioSource` 直接收到别家的歌：
 
@@ -599,15 +599,15 @@ async getLyrics(song) {
 
 - 纯音乐返回 `{ instrumental: true }`。
 - 没有歌词返回 `{}`，不要抛错。
-- 自己的格式可以转换成 YRC 再返回。需要先解密再处理时，用 `coda.decrypt.lyrics('qrc' | 'krc', text)`。
+- 自己的格式可以转换成 YRC 再返回。需要先解密再处理时，用 `uaena.decrypt.lyrics('qrc' | 'krc', text)`。
 - 为其他平台的歌提供歌词，须同时实现 `search@1.searchSongs`。
 
 ## 11. 宿主 API
 
-### 网络 `coda.net`
+### 网络 `uaena.net`
 
 ```js
-const res = await coda.net.fetch('https://api.example.com/v1/songs', {
+const res = await uaena.net.fetch('https://api.example.com/v1/songs', {
   method: 'POST',
   query: { page: '1' },           // 附加到地址
   json: { ids: [1, 2] },          // 或 form: {…}，或 body: 字符串 / 字节 / URLSearchParams / multipart
@@ -625,12 +625,12 @@ await res.json();                 // 或 text()、bytes()、arrayBuffer()
 - HTTP 错误状态不会抛错，要自己检查 `res.ok`。只有连接失败才抛 `network`。
 - `text()` 按响应声明的字符集解码，支持 GBK。响应头没声明时，用 `new TextDecoder('gbk').decode(await res.bytes())`。
 - 默认自动保存和携带 Cookie，重启后仍在。自己设置了 `Cookie` 请求头时，不再附加罐里的。
-- `coda.net.cookies` 提供 `list`、`get`、`set`、`remove`、`clear`。`res.headers.getSetCookie()` 只给出 `name=value`，不含有效期等属性。
+- `uaena.net.cookies` 提供 `list`、`get`、`set`、`remove`、`clear`。`res.headers.getSetCookie()` 只给出 `name=value`，不含有效期等属性。
 
 上传文件：
 
 ```js
-await coda.net.upload('https://upload.example.com/', {
+await uaena.net.upload('https://upload.example.com/', {
   file, method: 'PUT', headers: {}, offset: 0, length: 4194304,
   onProgress(sent, total) {},
 });
@@ -638,22 +638,22 @@ await coda.net.upload('https://upload.example.com/', {
 
 不写 `offset` 和 `length` 时，文件从磁盘直接上传，不进入脚本内存。
 
-### 加密 `coda.crypto` 与编码 `coda.codec`
+### 加密 `uaena.crypto` 与编码 `uaena.codec`
 
 字节参数可以是 `Uint8Array`、`ArrayBuffer`、字符串（按 UTF-8）、`{ hex: '…' }` 或 `{ base64: '…' }`。
 
 ```js
-coda.crypto.md5('text');                                   // 十六进制字符串
-coda.crypto.sha256(bytes, 'base64');                       // 'hex' | 'base64' | 'bytes'
-coda.crypto.hmac('sha256', key, data);
-coda.crypto.aes.encrypt(data, key, { mode: 'cbc', iv, output: 'base64' });
-coda.crypto.aes.decrypt({ base64: text }, key, { mode: 'ecb', output: 'utf8' });
-coda.crypto.rsa.encrypt(data, publicKeyPem, { padding: 'pkcs1', output: 'hex' });
-coda.crypto.randomBytes(16); coda.crypto.uuid();
+uaena.crypto.md5('text');                                   // 十六进制字符串
+uaena.crypto.sha256(bytes, 'base64');                       // 'hex' | 'base64' | 'bytes'
+uaena.crypto.hmac('sha256', key, data);
+uaena.crypto.aes.encrypt(data, key, { mode: 'cbc', iv, output: 'base64' });
+uaena.crypto.aes.decrypt({ base64: text }, key, { mode: 'ecb', output: 'utf8' });
+uaena.crypto.rsa.encrypt(data, publicKeyPem, { padding: 'pkcs1', output: 'hex' });
+uaena.crypto.randomBytes(16); uaena.crypto.uuid();
 
-coda.codec.base64.encode(bytes, { url: true }); coda.codec.hex.decode('0aff');
-coda.codec.gzip.decompress(bytes); coda.codec.zlib.inflate(bytes, 'raw');
-coda.codec.concat(a, 'b', c);
+uaena.codec.base64.encode(bytes, { url: true }); uaena.codec.hex.decode('0aff');
+uaena.codec.gzip.decompress(bytes); uaena.codec.zlib.inflate(bytes, 'raw');
+uaena.codec.concat(a, 'b', c);
 ```
 
 - 哈希和 HMAC 都支持 `md5`、`sha1`、`sha256`、`sha384`、`sha512`。
@@ -666,8 +666,8 @@ coda.codec.concat(a, 'b', c);
 
 | API | 用途 | 说明 |
 | --- | --- | --- |
-| `coda.storage` | 设置、缓存 | `get(key, 默认值)`、`set`、`remove`、`keys`；值为 JSON，共 4 MB，超出抛 `storage-full` |
-| `coda.secrets` | 设备密钥等敏感数据 | `get`、`set`、`remove`；槽位要在清单 `secrets` 里声明，每个 64 KB |
+| `uaena.storage` | 设置、缓存 | `get(key, 默认值)`、`set`、`remove`、`keys`；值为 JSON，共 4 MB，超出抛 `storage-full` |
+| `uaena.secrets` | 设备密钥等敏感数据 | `get`、`set`、`remove`；槽位要在清单 `secrets` 里声明，每个 64 KB |
 
 两者都是同步调用。用户在详情页「清除插件数据」会清空它们和 Cookie。
 
@@ -675,22 +675,22 @@ coda.codec.concat(a, 'b', c);
 
 | API | 说明 |
 | --- | --- |
-| `coda.files.pick({ types: ['mp3', 'flac'] })` | 让用户选一个文件，返回句柄；取消返回 `null` |
-| `coda.files.describe(file)` | `{ name, extension, size, md5, isAudio, title, artist, album, durationMs }` |
-| `coda.files.read(file, offset, length)` | 读取字节，一次最多 16 MB，不写 `length` 时为 4 MB |
-| `coda.ui.toast(text)` | 短提示，前面会带插件名 |
-| `coda.ui.openExternal(url)` | 在系统浏览器打开 |
-| `coda.device` | `platform`（`macos` / `ios`）、`osVersion`、`appVersion`、`language`、`deviceId`（每个插件、每台设备不同的随机值） |
-| `coda.i18n.text(key, values)` | 取 `locales/<语言>.json` 里的文字，`{name}` 会被替换 |
-| `coda.log.debug / info / warn / error` | 日志。`warn` 和 `error` 显示在插件详情页 |
-| `coda.version`、`coda.plugin` | Coda 版本；插件自己的 `id` 和 `version` |
+| `uaena.files.pick({ types: ['mp3', 'flac'] })` | 让用户选一个文件，返回句柄；取消返回 `null` |
+| `uaena.files.describe(file)` | `{ name, extension, size, md5, isAudio, title, artist, album, durationMs }` |
+| `uaena.files.read(file, offset, length)` | 读取字节，一次最多 16 MB，不写 `length` 时为 4 MB |
+| `uaena.ui.toast(text)` | 短提示，前面会带插件名 |
+| `uaena.ui.openExternal(url)` | 在系统浏览器打开 |
+| `uaena.device` | `platform`（`macos` / `ios`）、`osVersion`、`appVersion`、`language`、`deviceId`（每个插件、每台设备不同的随机值） |
+| `uaena.i18n.text(key, values)` | 取 `locales/<语言>.json` 里的文字，`{name}` 会被替换 |
+| `uaena.log.debug / info / warn / error` | 日志。`warn` 和 `error` 显示在插件详情页 |
+| `uaena.version`、`uaena.plugin` | Uaena 版本；插件自己的 `id` 和 `version` |
 
-`coda.i18n` 按从具体到宽泛的顺序查找字符串表：系统语言是 `zh-Hans-CN` 时，依次找 `zh-Hans-CN`、`zh-Hans`、`zh`、其他 `zh-*`，最后是 `en`，都没有就返回 `key` 本身。中文用 `zh-Hans.json` 或 `zh.json` 都可以。
+`uaena.i18n` 按从具体到宽泛的顺序查找字符串表：系统语言是 `zh-Hans-CN` 时，依次找 `zh-Hans-CN`、`zh-Hans`、`zh`、其他 `zh-*`，最后是 `en`，都没有就返回 `key` 本身。中文用 `zh-Hans.json` 或 `zh.json` 都可以。
 
 ## 12. 错误处理
 
 ```js
-throw coda.sources.error('auth-required', '登录已过期，请重新扫码');
+throw uaena.sources.error('auth-required', '登录已过期，请重新扫码');
 ```
 
 `message` 会直接显示给用户，请写清原因和下一步，不要带凭证、完整请求地址或原始响应。
@@ -712,12 +712,12 @@ throw coda.sources.error('auth-required', '登录已过期，请重新扫码');
 
 ## 13. 调试与测试
 
-**加载目录。** `CODA_PLUGIN_DEV_DIR` 可以指向一个插件文件夹，或包含多个插件文件夹的目录。只有 DEBUG 构建支持，加载后自动确认并启用，清单里的 `legacy` 也视为已同意。
+**加载目录。** `UAENA_PLUGIN_DEV_DIR` 可以指向一个插件文件夹，或包含多个插件文件夹的目录。只有 DEBUG 构建支持，加载后自动确认并启用，清单里的 `legacy` 也视为已同意。
 
-使用打包后的开发版（会检查 `host`）。先退出正在运行的 Coda Dev，再执行：
+使用打包后的开发版（会检查 `host`）。先退出正在运行的 Uaena Dev，再执行：
 
 ```bash
-CODA_PLUGIN_DEV_DIR=~/hello-music "/Applications/Coda Dev.app/Contents/MacOS/Coda"
+UAENA_PLUGIN_DEV_DIR=~/hello-music "/Applications/Uaena Dev.app/Contents/MacOS/Uaena"
 ```
 
 **改动生效。** 改了脚本或字符串表，在插件详情页点「重新启动」；改了 `plugin.json`，重启应用。
@@ -725,12 +725,12 @@ CODA_PLUGIN_DEV_DIR=~/hello-music "/Applications/Coda Dev.app/Contents/MacOS/Cod
 **插件没出现在列表里。** 多半是清单校验失败，在系统日志里查看原因：
 
 ```bash
-log stream --level debug --predicate 'subsystem == "wow.caicai.coda" && category == "plugins"'
+log stream --level debug --predicate 'subsystem == "app.uaena.music" && category == "plugins"'
 ```
 
-**iPhone 和 iPad。** 打包成 `.codaplugin` 后，用「从文件安装」或「从网址安装」。
+**iPhone 和 iPad。** 打包成 `.uaenaplugin` 后，用「从文件安装」或「从网址安装」。
 
-**自动化测试。** 宿主测试可以直接驱动插件，参考 [`PluginPlatformTests.swift`](../Tests/CodaCoreTests/PluginPlatformTests.swift)：用 `PluginRuntime` 加载文件夹，`invoke` 调用成员，再用 `ScriptPlatform` 检查映射后的结果。`PluginRuntime` 的 `protocolClasses` 参数可以用录制的响应代替真实网络。录制前去掉凭证和个人信息。
+**自动化测试。** 宿主测试可以直接驱动插件，参考 [`PluginPlatformTests.swift`](../Tests/UaenaCoreTests/PluginPlatformTests.swift)：用 `PluginRuntime` 加载文件夹，`invoke` 调用成员，再用 `ScriptPlatform` 检查映射后的结果。`PluginRuntime` 的 `protocolClasses` 参数可以用录制的响应代替真实网络。录制前去掉凭证和个人信息。
 
 ```bash
 swift test --filter PluginPlatformTests
@@ -738,27 +738,27 @@ swift test --filter PluginPlatformTests
 
 ## 14. 打包、签名与发布
 
-打包工具在 Coda 仓库里，以下命令均在仓库目录执行。
+打包工具在 Uaena 仓库里，以下命令均在仓库目录执行。
 
 **签名（可选，建议做）。** 生成一次密钥，妥善保管，不要放进插件文件夹或仓库：
 
 ```bash
-swift Scripts/coda-plugin.swift keygen ~/.coda-plugin.key
+swift Scripts/uaena-plugin.swift keygen ~/.uaena-plugin.key
 ```
 
 ```bash
-swift Scripts/coda-plugin.swift sign ~/hello-music ~/.coda-plugin.key
+swift Scripts/uaena-plugin.swift sign ~/hello-music ~/.uaena-plugin.key
 ```
 
-用户首次安装时，Coda 记下你的公钥，之后只接受同一把密钥签名的更新。**密钥丢失后，老用户只能卸载重装。** 签名之后再改动任何文件都要重新签名，失效的签名等同于未签名。
+用户首次安装时，Uaena 记下你的公钥，之后只接受同一把密钥签名的更新。**密钥丢失后，老用户只能卸载重装。** 签名之后再改动任何文件都要重新签名，失效的签名等同于未签名。
 
 **打包：**
 
 ```bash
-swift Scripts/coda-plugin.swift pack ~/hello-music
+swift Scripts/uaena-plugin.swift pack ~/hello-music
 ```
 
-输出 `hello-music-1.0.0.codaplugin` 和两个值：`content digest` 是包内容的摘要，`package sha256` 是文件本身的校验值，写插件源时用后者。`.codaplugin` 是 zip 格式，最大 32 MB，以 `.` 开头的文件不会打进去；文件夹里的其他东西都会，先清理源码、测试数据和 `node_modules`。
+输出 `hello-music-1.0.0.uaenaplugin` 和两个值：`content digest` 是包内容的摘要，`package sha256` 是文件本身的校验值，写插件源时用后者。`.uaenaplugin` 是 zip 格式，最大 32 MB，以 `.` 开头的文件不会打进去；文件夹里的其他东西都会，先清理源码、测试数据和 `node_modules`。
 
 **发布。** 把文件放到 https 地址，用户可以「从网址安装」。要让用户浏览和更新，提供一个插件源，即 https 地址上的 JSON：
 
@@ -768,14 +768,14 @@ swift Scripts/coda-plugin.swift pack ~/hello-music
   "plugins": [
     {
       "id": "hello-music", "name": "你好音乐", "version": "1.0.0", "author": "作者", "description": "…",
-      "url": "https://example.com/hello-music-1.0.0.codaplugin",
+      "url": "https://example.com/hello-music-1.0.0.uaenaplugin",
       "sha256": "<package sha256>"
     }
   ]
 }
 ```
 
-**更新。** 提高 `version`，重新签名、打包，再更新插件源。用户打开「设置 → 插件」时，Coda 会比较插件源里的版本，以及清单 `updateURL` 返回的 `{ "version", "url", "sha256" }`。用户需要手动点更新，而且**只要包内容有变化，就要重新确认权限后才会启用**，所以不必要的小版本会打扰用户。
+**更新。** 提高 `version`，重新签名、打包，再更新插件源。用户打开「设置 → 插件」时，Uaena 会比较插件源里的版本，以及清单 `updateURL` 返回的 `{ "version", "url", "sha256" }`。用户需要手动点更新，而且**只要包内容有变化，就要重新确认权限后才会启用**，所以不必要的小版本会打扰用户。
 
 ## 15. 已知限制
 
@@ -784,7 +784,7 @@ swift Scripts/coda-plugin.swift pack ~/hello-music
 | 项目 | 现状 |
 | --- | --- |
 | `mark.image`、`assets` | 可以写，但不会使用；图标用 `mark.glyph` |
-| `covers@1`、`coda.settingsSync@1` | 可以声明，宿主目前不会调用 |
+| `covers@1`、`uaena.settingsSync@1` | 可以声明，宿主目前不会调用 |
 | 登录方式 | 只有扫码，没有账号密码或网页登录入口 |
 | 会员名称 | 只识别固定名称，见[第 8 节](#8-登录与账号) |
 | 插件设置界面 | 尚未提供 |

@@ -4,7 +4,7 @@
 
 [返回架构说明](../../../architecture/README.md)
 
-更新：2026-12-08。本文说明 `Sources/Coda/Core/API` 下五个平台的官方接口：每个平台一个文件夹，文件夹里是该平台的网络传输、签名、登录、曲库、歌单与取流实现。界面层能力与接口的对应见 [music-api-mapping.md](../music-api-mapping.md)，播放时如何选音源见 [playback-pipeline.md](../../../architecture/playback-pipeline.md)。
+更新：2026-12-08。本文说明 `Sources/Uaena/Core/API` 下五个平台的官方接口：每个平台一个文件夹，文件夹里是该平台的网络传输、签名、登录、曲库、歌单与取流实现。界面层能力与接口的对应见 [music-api-mapping.md](../music-api-mapping.md)，播放时如何选音源见 [playback-pipeline.md](../../../architecture/playback-pipeline.md)。
 
 | 平台 | 文档 | 源码目录 |
 | --- | --- | --- |

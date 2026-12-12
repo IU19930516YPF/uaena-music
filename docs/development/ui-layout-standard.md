@@ -1,6 +1,6 @@
 # 界面间距与字体标准
 
-实施日期：2026-10-29。定义入口：`Sources/Coda/DesignSystem/Theme.swift`。
+实施日期：2026-10-29。定义入口：`Sources/Uaena/DesignSystem/Theme.swift`。
 
 ## 间距
 

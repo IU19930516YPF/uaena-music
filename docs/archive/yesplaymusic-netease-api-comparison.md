@@ -473,10 +473,10 @@ Y `getTrackDetail/getLyric/getAlbum` 都先调用一次 `fetchLatest()`，缓存
 
 ### 9.3 Kumone 对应源码
 
-- [接口方法](../../Sources/Coda/Core/API/NeteaseAPI.swift)、[HTTP 与 Cookie](../../Sources/Coda/Core/API/NeteaseClient.swift)、[加密](../../Sources/Coda/Core/API/NeteaseCrypto.swift)
-- [评论接口](../../Sources/Coda/Core/API/SongCommentsAPI.swift)、[评论模型](../../Sources/Coda/Core/Models/SongComment.swift)、[歌曲与权限](../../Sources/Coda/Core/Models/Track.swift)、[URL / 歌词 / 云盘模型](../../Sources/Coda/Core/Models/Models.swift)
-- [账号存储](../../Sources/Coda/Core/Storage/AccountStore.swift)、[登录页面](../../Sources/Coda/Features/Pages/LoginSheet.swift)、[歌单补齐](../../Sources/Coda/Core/Storage/PlaylistContent.swift)
-- [macOS 播放链路](../../Sources/Coda/Core/Player/PlayerService.swift)、[iOS 播放链路](../../Sources/Coda/Core/Player/PlayerServiceIOS.swift)、[上报时序](../../Sources/Coda/Core/Player/PlaybackHistoryReporter.swift)、[音质枚举](../../Sources/Coda/Core/Storage/SettingsManager.swift)
-- [下载管理](../../Sources/Coda/Core/Storage/DownloadManager.swift)、[第三方音源](../../Sources/Coda/Core/Player/UnblockService.swift)、[歌词候选选择](../../Sources/Coda/Core/API/AlternativeLyricsAPI.swift)
+- [接口方法](../../Sources/Uaena/Core/API/NeteaseAPI.swift)、[HTTP 与 Cookie](../../Sources/Uaena/Core/API/NeteaseClient.swift)、[加密](../../Sources/Uaena/Core/API/NeteaseCrypto.swift)
+- [评论接口](../../Sources/Uaena/Core/API/SongCommentsAPI.swift)、[评论模型](../../Sources/Uaena/Core/Models/SongComment.swift)、[歌曲与权限](../../Sources/Uaena/Core/Models/Track.swift)、[URL / 歌词 / 云盘模型](../../Sources/Uaena/Core/Models/Models.swift)
+- [账号存储](../../Sources/Uaena/Core/Storage/AccountStore.swift)、[登录页面](../../Sources/Uaena/Features/Pages/LoginSheet.swift)、[歌单补齐](../../Sources/Uaena/Core/Storage/PlaylistContent.swift)
+- [macOS 播放链路](../../Sources/Uaena/Core/Player/PlayerService.swift)、[iOS 播放链路](../../Sources/Uaena/Core/Player/PlayerServiceIOS.swift)、[上报时序](../../Sources/Uaena/Core/Player/PlaybackHistoryReporter.swift)、[音质枚举](../../Sources/Uaena/Core/Storage/SettingsManager.swift)
+- [下载管理](../../Sources/Uaena/Core/Storage/DownloadManager.swift)、[第三方音源](../../Sources/Uaena/Core/Player/UnblockService.swift)、[歌词候选选择](../../Sources/Uaena/Core/API/AlternativeLyricsAPI.swift)
 
 本文只新增文档，未改变接口实现、默认签名或 UI，也未触发设备构建、安装、启动或自动化测试。

@@ -11,11 +11,11 @@ The rendered diagrams predate `CollectionSync`: where they show `LoginSync`, rea
 | Context | Component | Responsibilities |
 |:--------|:----------|:-----------------|
 | **UI and lifecycle** | `SyncSettingsSection`<br>`PlaybackHandoff`<br>`PlaybackLifecycle` | Settings toggle, manual upload and sync, folder authorization, confirmation of synced plugins, the continue-playback entry point; observes app launch, foreground/background transitions and termination. |
-| **Coordination** | [`SyncService`](../../../Sources/Coda/Core/Sync/SyncService.swift) | Service facade and main coordinator. Owns the `connectionID` generation, merges pending domain work, runs the single execution loop `syncTask` and the periodic refresh `periodicRefreshTask`, and publishes UI state (`sessions`, `manualActivity`, `lastSyncedAt`, `errorMessage`). |
-| **Logical clock** | [`SyncRevisionClock`](../../../Sources/Coda/Core/Sync/SyncRevisionClock.swift) | Maintains the monotonically increasing `counter`, hands out `SyncRevision(counter, deviceID)`, and provides the ordering for per-field LWW in preferences. |
-| **Domains** | [`PreferencesSync`](../../../Sources/Coda/Core/Sync/PreferencesSync.swift)<br>[`CollectionSync`](../../../Sources/Coda/Core/Sync/CollectionSync.swift) | **Preferences**: per-field LWW merge; captures local edits and suppresses echoes with `lastObservedValues`.<br>**Accounts and plugins**: one engine for both lists; per-item LWW merge with tombstones. `SyncSource` connects it to `MusicAccountManager` and `PluginManager`. |
-| **Repository** | [`SyncRepository`](../../../Sources/Coda/Core/Sync/SyncRepository.swift)<br>[`PlaybackSyncStore`](../../../Sources/Coda/Core/Sync/PlaybackSyncStore.swift) | **Repository actor**: owns the `scopedURL` lifecycle, coordinates reads and writes with `NSFileCoordinator`, caches decoded records by file stamp, and cleans up `NSFileVersion` conflict versions.<br>**Playback store (struct)**: runs inside the repository's isolation; reuses queue snapshots and removes orphaned queues after 7 days. |
-| **Local engine** | [`PlaybackStateStorage`](../../../Sources/Coda/Core/Sync/PlaybackStateStorage.swift) | Its own serial queue; batches writes of the local `player-state.json` in a 150 ms debounce window and flushes synchronously on termination. |
+| **Coordination** | [`SyncService`](../../../Sources/Uaena/Core/Sync/SyncService.swift) | Service facade and main coordinator. Owns the `connectionID` generation, merges pending domain work, runs the single execution loop `syncTask` and the periodic refresh `periodicRefreshTask`, and publishes UI state (`sessions`, `manualActivity`, `lastSyncedAt`, `errorMessage`). |
+| **Logical clock** | [`SyncRevisionClock`](../../../Sources/Uaena/Core/Sync/SyncRevisionClock.swift) | Maintains the monotonically increasing `counter`, hands out `SyncRevision(counter, deviceID)`, and provides the ordering for per-field LWW in preferences. |
+| **Domains** | [`PreferencesSync`](../../../Sources/Uaena/Core/Sync/PreferencesSync.swift)<br>[`CollectionSync`](../../../Sources/Uaena/Core/Sync/CollectionSync.swift) | **Preferences**: per-field LWW merge; captures local edits and suppresses echoes with `lastObservedValues`.<br>**Accounts and plugins**: one engine for both lists; per-item LWW merge with tombstones. `SyncSource` connects it to `MusicAccountManager` and `PluginManager`. |
+| **Repository** | [`SyncRepository`](../../../Sources/Uaena/Core/Sync/SyncRepository.swift)<br>[`PlaybackSyncStore`](../../../Sources/Uaena/Core/Sync/PlaybackSyncStore.swift) | **Repository actor**: owns the `scopedURL` lifecycle, coordinates reads and writes with `NSFileCoordinator`, caches decoded records by file stamp, and cleans up `NSFileVersion` conflict versions.<br>**Playback store (struct)**: runs inside the repository's isolation; reuses queue snapshots and removes orphaned queues after 7 days. |
+| **Local engine** | [`PlaybackStateStorage`](../../../Sources/Uaena/Core/Sync/PlaybackStateStorage.swift) | Its own serial queue; batches writes of the local `player-state.json` in a 150 ms debounce window and flushes synchronously on termination. |
 | **Folder observation** | `SyncDirectoryPresenter` | An `NSFilePresenter` on the sync root that turns path events into refresh requests for the matching domains. |
 
 ---
@@ -38,7 +38,7 @@ The rendered diagrams predate `CollectionSync`: where they show `LoginSync`, rea
 Every sync file uses the same envelope:
 
 ```swift
-struct SyncRecord<Payload: Codable>: Codable, Identifiable {
+struct SyncRecord<Payload: Uaenable>: Uaenable, Identifiable {
     let schemaVersion: Int // Format version
     let revision: SyncRevision // Logical revision (global monotonic counter + deviceID)
     let deviceName: String // Device name (shown in the UI)
@@ -56,7 +56,7 @@ struct SyncRecord<Payload: Codable>: Codable, Identifiable {
 ### Shared folder
 
 ```text
-Coda/
+Uaena/
 ├── repository.json                                     # Repository metadata
 └── Devices/
     ├── <Device-UUID-A>/                                # Device A's namespace
@@ -84,7 +84,7 @@ Local playback restore
 └── player-state.json
 
 Sync folder (iCloud Drive / user-authorized folder)
-└── Coda/
+└── Uaena/
     └── ...
 ```
 
@@ -255,10 +255,10 @@ Both are lists that `CollectionSync` keeps the same on every device.
 |:--------|:------|:------------------|:---------------|
 | **Settings shows "Sync folder unavailable"** | The sync folder was deleted externally, or an external drive was removed | Catches `SyncError.unavailable`, disconnects, clears remote state and keeps the bookmark | Reconnect the drive, or tap "Reconnect" in Settings and pick the folder again. |
 | **Continue says "Waiting for iCloud download"** | The checkpoint has arrived but the queue snapshot it references has not downloaded yet | Blocks the continue, keeps local playback and asks the user to wait | Tap Continue again once the system has downloaded the file. |
-| **Devices do not see each other** | They are connected to different folders: the release app uses `Coda`, development builds (`.dev`, `.dev2`) use `Coda Dev`. Builds before this was unified connected `.dev2` to `Coda` | Settings shows the connected folder's name | Tap "Change" and pick the same folder on every device. |
+| **Devices do not see each other** | They are connected to different folders: the release app uses `Uaena`, development builds (`.dev`, `.dev2`) use `Uaena Dev`. Builds before this was unified connected `.dev2` to `Uaena` | Settings shows the connected folder's name | Tap "Change" and pick the same folder on every device. |
 | **A remote device cannot continue after switching accounts** | The two devices are signed in to different accounts | The continue list is filtered by the current account; mismatched records are hidden | Sign both devices in to the same account. |
 | **Old queue snapshots take up space** | A device was offline for a long time and never ran cleanup | Unreferenced queues older than 7 days are removed on the first write after reconnecting, or every 24 h | Stay connected and keep playing; the system reclaims them on schedule. |
 
 > [!TIP]
 > **Local debugging cleanup**
-> If you changed the data format or tested with damaged files during development, turn sync off and delete the `Coda/` folder inside the sync folder. This device's playback restore data (`player-state.json`) lives in the sandbox and is not lost.
+> If you changed the data format or tested with damaged files during development, turn sync off and delete the `Uaena/` folder inside the sync folder. This device's playback restore data (`player-state.json`) lives in the sandbox and is not lost.

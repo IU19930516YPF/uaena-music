@@ -4,7 +4,7 @@
 **Why this script exists at all.** StemKit loads safetensors through MLX, and
 every published four-stem RoFormer checkpoint is a PyTorch pickle — there is, as
 of this writing, no four-stem conversion on Hugging Face for anyone to point a
-URL at. Coda never redistributes weights (AGPL-3.0-or-later: the binary carries a
+URL at. Uaena never redistributes weights (AGPL-3.0-or-later: the binary carries a
 manifest, not a model), so the file is fetched from its original host by
 `Scripts/fetch-4stem-checkpoint.sh` and converted *here*, on the user's machine,
 by their own torch.

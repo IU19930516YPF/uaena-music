@@ -13,18 +13,18 @@
 | 归档路径 | 原用途 |
 | --- | --- |
 | `Sources/StemKit/` | MLX/Metal 上的 Mel-Band RoFormer 与 BS-RoFormer 分离器，以及权重加载和 STFT |
-| `Sources/MacOS/StemSetup.swift` | 启动时把分离器以闭包形式注入 CodaCore |
-| `Sources/Coda/Core/Player/Audition/StemSeparation.swift` | 分离器注册表（`StemSeparation`）和分离结果的磁盘缓存（`VocalStemCache`） |
-| `Sources/Coda/Core/Stems/StemModelDownloader.swift` | 模型下载、SHA-256 校验和安装 |
-| `Sources/Coda/Features/Pages/StemModelsSettingsSection.swift` | 设置页里的模型下载行 |
+| `Sources/MacOS/StemSetup.swift` | 启动时把分离器以闭包形式注入 UaenaCore |
+| `Sources/Uaena/Core/Player/Audition/StemSeparation.swift` | 分离器注册表（`StemSeparation`）和分离结果的磁盘缓存（`VocalStemCache`） |
+| `Sources/Uaena/Core/Stems/StemModelDownloader.swift` | 模型下载、SHA-256 校验和安装 |
+| `Sources/Uaena/Features/Pages/StemModelsSettingsSection.swift` | 设置页里的模型下载行 |
 | `Tests/StemKitTests/` | StemKit 单元测试 |
-| `Tests/CodaCoreTests/StemModelDownloaderTests.swift`、`StemCacheTests.swift` | 下载器、缓存及日志接线测试（后者从 `BedSplitTests` / `StemTechniqueTests` 中拆出） |
+| `Tests/UaenaCoreTests/StemModelDownloaderTests.swift`、`StemCacheTests.swift` | 下载器、缓存及日志接线测试（后者从 `BedSplitTests` / `StemTechniqueTests` 中拆出） |
 | `Scripts/` | MLX metallib 获取、四轨模型获取与转换、模型发布脚本 |
 | `ThirdPartyNotices/Mel-RoFormer-MLX-Swift.md` | 分离模型代码的第三方说明 |
 
 ## 仍留在主代码中的部分
 
-CodaCore 中的 stem 技巧契约保留未动，没有分离器时它们不起作用：`StemTechnique`、`StemEnvelope`、`StemTechniqueLayer`、`VocalExchange`、`TransitionSegmentRenderer`，以及 `TransitionPlanner` 的 `stems` 参数。这些代码同时服务于乐谱（score）和片段预渲染路径。
+UaenaCore 中的 stem 技巧契约保留未动，没有分离器时它们不起作用：`StemTechnique`、`StemEnvelope`、`StemTechniqueLayer`、`VocalExchange`、`TransitionSegmentRenderer`，以及 `TransitionPlanner` 的 `stems` 参数。这些代码同时服务于乐谱（score）和片段预渲染路径。
 
 现在 `PlayerService` 始终向规划器传入 `StemAvailability.none`，所有转场都走整体混音路径；需要分离的乐谱（`bedIntro`）不会预渲染，改由实时混音完成。
 
@@ -38,7 +38,7 @@ CodaCore 中的 stem 技巧契约保留未动，没有分离器时它们不起�
 ## 恢复步骤（概要）
 
 1. 把本目录下的文件按原路径移回。
-2. 在 `Package.swift` 中恢复 `mlx-swift`（固定为 `exact: "0.30.6"`，原因见 `Scripts/fetch-mlx-metallib.sh`）、`StemKit` target 和 `StemKitTests`，并让 `CodaLauncher` 依赖 `StemKit`。
+2. 在 `Package.swift` 中恢复 `mlx-swift`（固定为 `exact: "0.30.6"`，原因见 `Scripts/fetch-mlx-metallib.sh`）、`StemKit` target 和 `StemKitTests`，并让 `UaenaLauncher` 依赖 `StemKit`。
 3. 恢复 `Sources/MacOS/main.swift` 中的 `StemSetup.install()` 和下载完成回调。
 4. 恢复 `SettingsManager.automixStemsEnabled`、设置页开关，以及 `PlayerService` 中的 `stemSeparationAllowed` 和预渲染时对分离器的分发。
 5. 恢复 `build-app.sh` 的 metallib 打包和工作流中的 `FETCH_MLX_METALLIB=1` 及签名步骤。

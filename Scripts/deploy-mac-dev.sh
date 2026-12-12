@@ -2,11 +2,11 @@
 # Build and replace the local development app with a stable Keychain identity.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-IDENTITY="${CODA_DEV_SIGN_IDENTITY:-}"
+IDENTITY="${UAENA_DEV_SIGN_IDENTITY:-}"
 if [ -z "$IDENTITY" ]; then
   IDENTITY="$(security find-identity -v -p codesigning | sed -n 's/.*"\(Apple Development:.*\)"/\1/p')"
   if [ -z "$IDENTITY" ] || [[ "$IDENTITY" == *$'\n'* ]]; then
-    echo 'Set CODA_DEV_SIGN_IDENTITY to one valid Apple Development identity.' >&2
+    echo 'Set UAENA_DEV_SIGN_IDENTITY to one valid Apple Development identity.' >&2
     exit 1
   fi
 fi
@@ -15,7 +15,7 @@ if [ "$IDENTITY" = '-' ]; then
   exit 1
 fi
 source "$ROOT/Scripts/app-identity.sh"
-export CODA_BUILD_BUNDLE_ID="$DEV_BUNDLE_ID"
+export UAENA_BUILD_BUNDLE_ID="$DEV_BUNDLE_ID"
 bash "$ROOT/Scripts/build-app.sh" "${1:-debug}"
 python3 - "$ROOT" "$IDENTITY" "$DEV_BUNDLE_ID" <<'PY'
 import hashlib
@@ -29,9 +29,9 @@ import tempfile
 import time
 
 root, identity, bundle_id = sys.argv[1:]
-source = root + '/.build/app/Coda.app'
-destination = '/Applications/Coda Dev.app'
-process_pattern = '^/Applications/Coda Dev.app/Contents/MacOS/Coda$'
+source = root + '/.build/app/Uaena.app'
+destination = '/Applications/Uaena Dev.app'
+process_pattern = '^/Applications/Uaena Dev.app/Contents/MacOS/Uaena$'
 
 def run(*args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
@@ -42,8 +42,8 @@ def running():
 def executable_hash(bundle):
     # Re-signing changes the Mach-O signature, so compare unsigned copies.
     with tempfile.TemporaryDirectory() as temporary:
-        binary = temporary + '/Coda'
-        shutil.copy2(bundle + '/Contents/MacOS/Coda', binary)
+        binary = temporary + '/Uaena'
+        shutil.copy2(bundle + '/Contents/MacOS/Uaena', binary)
         run('codesign', '--remove-signature', binary)
         with open(binary, 'rb') as stream:
             return hashlib.sha256(normalize_linkedit(bytearray(stream.read()))).hexdigest()
@@ -73,15 +73,15 @@ def normalize_linkedit(data):
         slice_at(0)
     return bytes(data)
 
-with tempfile.TemporaryDirectory(prefix='.coda-dev-', dir='/Applications') as temporary:
-    staged = temporary + '/Coda Dev.app'
+with tempfile.TemporaryDirectory(prefix='.uaena-dev-', dir='/Applications') as temporary:
+    staged = temporary + '/Uaena Dev.app'
     backup = temporary + '/previous.app'
     shutil.copytree(source, staged, symlinks=True)
     plist = staged + '/Contents/Info.plist'
     with open(plist, 'rb') as stream:
         info = plistlib.load(stream)
-    info.update(CFBundleIdentifier=bundle_id, CFBundleName='Coda Dev',
-                CFBundleDisplayName='Coda Dev')
+    info.update(CFBundleIdentifier=bundle_id, CFBundleName='Uaena Dev',
+                CFBundleDisplayName='Uaena Dev')
     with open(plist, 'wb') as stream:
         plistlib.dump(info, stream)
     run('codesign', '--force', '--deep', '--sign', identity, staged)
@@ -121,6 +121,6 @@ with tempfile.TemporaryDirectory(prefix='.coda-dev-', dir='/Applications') as te
         raise
     if was_running:
         run('open', destination)
-    print('Installed Coda Dev; identifier, certificate signature and executable verified.')
+    print('Installed Uaena Dev; identifier, certificate signature and executable verified.')
     print(requirement.strip())
 PY

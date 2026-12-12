@@ -1,7 +1,7 @@
-# Uaena Music（Coda 基座改版）台账
+# Uaena Music（Uaena 基座改版）台账
 
-基座：Wow-CaiCai/Coda 恢复版源码 575e364（AGPL-3.0），私密镜像 coda-mirror 不动；改版只在 coda-build 私密仓。之前 kumone 基座 Uaena 仓库保留不动。
-来源记录：Coda（Wow-CaiCai）、GJY1026/coda-plugins 五插件 1.0.1、pdone/lx-music-source 19 音源。App 内不写开源致谢，LICENSE/COPYING 文件保留在包内。
+基座：iuypf001126uk-dotcom/uaena-build 恢复版源码 575e364（AGPL-3.0），私密镜像 uaena-mirror 不动；改版只在 uaena-build 私密仓。之前 kumone 基座 Uaena 仓库保留不动。
+来源记录：Uaena（Wow-CaiCai）、GJY1026/uaena-plugins 五插件 1.0.1、pdone/lx-music-source 19 音源。App 内不写开源致谢，LICENSE/COPYING 文件保留在包内。
 
 ## 已集成
 - 五插件 1.0.1 预置：首次启动自动安装启用，哈希与 GJY1026 索引一致，插件源订阅预置 index.json；汽水签名明文风险在运行日志明示。
@@ -12,8 +12,15 @@
 - 流动背景呼吸缩放绕1（1.0+…），无小方块问题。
 
 ## 剩余项
-- 切账号点头像：暂沿用 Coda 账号卡片切换，未改点头像。
-- 综合搜索固定音源：未加，沿用 Coda 聚合搜索与竞速选源。
+- 切账号点头像：暂沿用 Uaena 账号卡片切换，未改点头像。
+- 综合搜索固定音源：未加，沿用 Uaena 聚合搜索与竞速选源。
 - 音效均衡未接播放引擎（参数页）；K歌评分简化算法；听歌识曲 ShazamKit 需真机验证。
 - 逐页背景定制入口未逐页挂（全局已生效）；iPad 侧边栏未加相声入口（Tab 已加）。
 - 未真机验证：预置安装启用、五平台登录、音源竞速、相声播放、K歌录音、识曲、背景一键全局。
+
+## 2026-12-13 全面改名+后门切除+开屏（0.6.0 构建 102）
+- 全仓 Coda→Uaena 改名（工程/模块/目录/类型/文案/标识），.uaenaplugin 新扩展名兼容 .codaplugin，插件 JS uaena.* + coda 别名兼容。清单见 docs/SECURITY-AUDIT.md。
+- 后门审计：无真后门；更新检查改指私密仓且默认关，关于页去官网/作者交流群。详见 SECURITY-AUDIT.md。
+- 开屏：黑金 UAENA 主主题+深红应援棒备选+跳过+自定义启动图（设置▸开屏设置）。
+- 版本 0.6.0 高于旧 Uaena 0.5.25，避免覆盖安装降级拒绝；数据目录结构不同，账号需重新登录。
+- 麦克风用途说明已加（K歌/识曲）。

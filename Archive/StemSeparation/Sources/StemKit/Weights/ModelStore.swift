@@ -24,7 +24,7 @@ public enum ModelStoreError: Error, CustomStringConvertible, Sendable {
         case .conversionRequired(let fileName, let recipe, let upstream):
             return """
                 \(fileName) is not in the models directory, and it is not something
-                Coda can fetch for you: upstream ships a PyTorch checkpoint, and
+                Uaena can fetch for you: upstream ships a PyTorch checkpoint, and
                 converting one needs torch. Run
 
                     \(recipe)
@@ -50,9 +50,9 @@ public enum ModelStoreError: Error, CustomStringConvertible, Sendable {
 
 /// Describes one downloadable checkpoint: where it comes from and what it must hash to.
 ///
-/// Coda never redistributes weights. The binary carries only this manifest — an
+/// Uaena never redistributes weights. The binary carries only this manifest — an
 /// upstream URL plus a hardcoded digest — and pulls the file from the original host on
-/// first use, so no third-party weights enter Coda's own AGPL-3.0-or-later distribution.
+/// first use, so no third-party weights enter Uaena's own AGPL-3.0-or-later distribution.
 public struct ModelDescriptor: Sendable {
 
     /// **How the bytes on disk come to be there.**
@@ -107,7 +107,7 @@ public struct ModelDescriptor: Sendable {
         self.acquisition = acquisition
     }
 
-    /// **Where Coda itself fetches this file from.**
+    /// **Where Uaena itself fetches this file from.**
     ///
     /// ``url`` is the provenance record — the original host, or the checkpoint a
     /// conversion started from — and it stays that, unchanged, for the scripts
@@ -181,9 +181,9 @@ public struct ModelStore: Sendable {
     public static var defaultDirectory: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)
             .first ?? URL(fileURLWithPath: NSHomeDirectory() + "/Library/Application Support")
-        // StemKit is independent of CodaCore; follow the same bundle namespace.
-        let namespace = Bundle.main.bundleIdentifier == "wow.caicai.coda.dev"
-            ? "wow.caicai.coda.dev" : "wow.caicai.coda"
+        // StemKit is independent of UaenaCore; follow the same bundle namespace.
+        let namespace = Bundle.main.bundleIdentifier == "app.uaena.music.dev"
+            ? "app.uaena.music.dev" : "app.uaena.music"
         return base.appendingPathComponent(namespace + "/Models", isDirectory: true)
     }
 
@@ -262,7 +262,7 @@ public struct ModelStore: Sendable {
             : Double(descriptor.byteCount)
 
         let temporary = FileManager.default.temporaryDirectory
-            .appendingPathComponent("coda-model-\(UUID().uuidString)")
+            .appendingPathComponent("uaena-model-\(UUID().uuidString)")
         FileManager.default.createFile(atPath: temporary.path, contents: nil)
         let handle = try FileHandle(forWritingTo: temporary)
         defer { try? handle.close() }

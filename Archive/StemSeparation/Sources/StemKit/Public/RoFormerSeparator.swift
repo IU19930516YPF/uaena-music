@@ -99,7 +99,7 @@ public final class RoFormerSeparator: @unchecked Sendable {
 
     /// Create a separator from an explicit safetensors file path.
     ///
-    /// Coda resolves checkpoints through ``ModelStore``, which names files itself and
+    /// Uaena resolves checkpoints through ``ModelStore``, which names files itself and
     /// verifies them by digest.
     public init(
         weightsFile: URL,

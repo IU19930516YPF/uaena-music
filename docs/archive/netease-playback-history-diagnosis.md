@@ -115,4 +115,4 @@ multipart 文件上传，内容为 NCBL 加密日志
 4. 最近播放与周/累计听歌排行分别验证：它们是两个读模型，不同事件和传播延迟可能不同。
 5. 若需要应用内播放历史，可另设诚实标注的本地记录；本地插入不能作为“已同步网易云”的证明。
 
-相关源码：[上报调度](../../Sources/Coda/Core/Player/PlaybackHistoryReporter.swift)、[业务日志](../../Sources/Coda/Core/API/NeteaseAPI.swift)、[上报传输](../../Sources/Coda/Core/API/NeteaseClient.swift)。
+相关源码：[上报调度](../../Sources/Uaena/Core/Player/PlaybackHistoryReporter.swift)、[业务日志](../../Sources/Uaena/Core/API/NeteaseAPI.swift)、[上报传输](../../Sources/Uaena/Core/API/NeteaseClient.swift)。

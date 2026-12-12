@@ -1,6 +1,6 @@
 // Shared product identity. Do not put signing credentials in this file.
-CODA_APP_NAME = Uaena Music
-CODA_BUNDLE_IDENTIFIER = app.uaena.music
-CODA_DEVELOPMENT_BUNDLE_IDENTIFIER = $(CODA_BUNDLE_IDENTIFIER).dev
-CODA_REPOSITORY = Wow-CaiCai/Coda
-CODA_DEVELOPER_NAME = Uaena
+UAENA_APP_NAME = Uaena Music
+UAENA_BUNDLE_IDENTIFIER = app.uaena.music
+UAENA_DEVELOPMENT_BUNDLE_IDENTIFIER = $(UAENA_BUNDLE_IDENTIFIER).dev
+UAENA_REPOSITORY = iuypf001126uk-dotcom/coda-build
+UAENA_DEVELOPER_NAME = Uaena

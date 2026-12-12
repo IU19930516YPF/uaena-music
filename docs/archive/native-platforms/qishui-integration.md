@@ -30,7 +30,7 @@
 
 搜索改用 `GET /luna/search/track` 和 `GET /luna/search/playlist`，使用 Android 客户端参数和结果组返回的游标。歌词和播放先走 Web `GET /luna/pc/track_v2`，请求失败时回退到 SEO 接口。扫码继续使用已经验收的 WebKit Passport 会话。账号歌单支持按上游游标翻页。
 
-当 Web 返回试听或音质较低，且已经登录时，客户端可以用 `POST /luna/pc/track_v2` 获取 App 播放流。签名器接收 URL、方法、原始 JSON、请求头及时间戳，返回逐请求的 `X-Helios` 和 `X-Medusa`。Coda 使用 SodaM 内置的默认 HTTP 签名服务，签名请求可能包含汽水登录 Cookie。
+当 Web 返回试听或音质较低，且已经登录时，客户端可以用 `POST /luna/pc/track_v2` 获取 App 播放流。签名器接收 URL、方法、原始 JSON、请求头及时间戳，返回逐请求的 `X-Helios` 和 `X-Medusa`。Uaena 使用 SodaM 内置的默认 HTTP 签名服务，签名请求可能包含汽水登录 Cookie。
 
 播放器按流返回的实际时长确认整曲，从 CDN 下载加密 MP4 后，以响应中的 `play_auth` 本地解密，再把文件交给现有播放器。受限曲目的试听片段仍会给出错误提示。协议版本和 Swift 移植的授权见 [第三方声明](../../../ThirdPartyNotices/Qishui-API.md)。
 
@@ -114,7 +114,7 @@
 
 部署按用户后续指示先限定为 Mac 开发版，保留开发版标识、证书签名和用户数据；未向 iPhone、iPad、模拟器部署，未启动真机自动化。
 
-Mac 已执行 `bash Scripts/deploy-mac-dev.sh debug`，覆盖安装至 `/Applications/Coda Dev.app`。脚本确认安装副本标识为 `wow.caicai.coda.dev`，使用现有 Apple Development 证书签名，并对去除签名后的可执行文件与本次构建作一致性校验；安装后深度严格签名校验通过。应用未运行，未额外启动。
+Mac 已执行 `bash Scripts/deploy-mac-dev.sh debug`，覆盖安装至 `/Applications/Uaena Dev.app`。脚本确认安装副本标识为 `app.uaena.music.dev`，使用现有 Apple Development 证书签名，并对去除签名后的可执行文件与本次构建作一致性校验；安装后深度严格签名校验通过。应用未运行，未额外启动。
 
 ## 使用入口
 

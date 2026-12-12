@@ -8,10 +8,10 @@ permissions:
   contents: write
 
 env:
-  APP_NAME: Coda
+  APP_NAME: Uaena
   SPARKLE_VERSION: "2.9.5"
   SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
-  CODA_SPARKLE_PUBLIC_ED_KEY: ${{ vars.CODA_SPARKLE_PUBLIC_ED_KEY }}
+  UAENA_SPARKLE_PUBLIC_ED_KEY: ${{ vars.UAENA_SPARKLE_PUBLIC_ED_KEY }}
   # Pinned toolchain: the runner's default Xcode moves with image updates. 0.1.5
   # built with the then-default Xcode (macOS SDK 26.5) crashed on the explore
   # page while the same commit built with Xcode 26.3 did not. Keep this in step
@@ -32,7 +32,7 @@ jobs:
           xcodebuild -version
           swift --version
 
-      - name: Validate Coda release credentials
+      - name: Validate Uaena release credentials
         env:
           CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE_P12 }}
           CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
@@ -53,18 +53,18 @@ jobs:
             echo "::notice::No Developer ID credentials; the Mac app will be ad-hoc signed and not notarized."
             echo "MAC_SIGNING=adhoc" >> "$GITHUB_ENV"
           else
-            for key in $SIGNING_KEYS; do [ -z "${!key}" ] && echo "Missing Coda release credential: $key" >&2; done
+            for key in $SIGNING_KEYS; do [ -z "${!key}" ] && echo "Missing Uaena release credential: $key" >&2; done
             exit 1
           fi
           # Sparkle updates need both halves of the EdDSA key pair, or neither.
-          UPDATE_SET=$(count_set UPDATE_KEY CODA_SPARKLE_PUBLIC_ED_KEY)
+          UPDATE_SET=$(count_set UPDATE_KEY UAENA_SPARKLE_PUBLIC_ED_KEY)
           if [ "$UPDATE_SET" -eq 2 ]; then
             echo "MAC_UPDATES=1" >> "$GITHUB_ENV"
           elif [ "$UPDATE_SET" -eq 0 ]; then
             echo "::notice::No Sparkle key; in-app updates stay disabled and no appcast is published."
             echo "MAC_UPDATES=0" >> "$GITHUB_ENV"
           else
-            echo "Set both SPARKLE_PRIVATE_KEY and the CODA_SPARKLE_PUBLIC_ED_KEY variable, or neither" >&2
+            echo "Set both SPARKLE_PRIVATE_KEY and the UAENA_SPARKLE_PUBLIC_ED_KEY variable, or neither" >&2
             exit 1
           fi
           source Scripts/app-identity.sh
@@ -180,13 +180,13 @@ jobs:
 
       - name: Build unsigned iOS IPA
         run: |
-          xcodebuild -workspace ios/CodaIOS.xcworkspace -scheme CodaIOS \
+          xcodebuild -workspace ios/UaenaIOS.xcworkspace -scheme UaenaIOS \
             -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/ios-dd" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             build
-          APP="$RUNNER_TEMP/ios-dd/Build/Products/Release-iphoneos/CodaIOS.app"
+          APP="$RUNNER_TEMP/ios-dd/Build/Products/Release-iphoneos/UaenaIOS.app"
           mkdir -p "$RUNNER_TEMP/payload/Payload"
           cp -R "$APP" "$RUNNER_TEMP/payload/Payload/"
           (cd "$RUNNER_TEMP/payload" && zip -qry "$GITHUB_WORKSPACE/dist/$APP_NAME-iOS-$VERSION.ipa" Payload)

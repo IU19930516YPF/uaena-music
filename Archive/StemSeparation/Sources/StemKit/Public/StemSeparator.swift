@@ -16,7 +16,7 @@ import MLX
 /// definition and is what makes the two-stem branch artifact-tolerant — whatever
 /// the separator leaks out of the vocal stem lands back in the accompaniment
 /// rather than disappearing. A mixer that rebuilds a buffer out of stems needs a
-/// *partition*, not four estimates, which is why Coda's four-lane consumers
+/// *partition*, not four estimates, which is why Uaena's four-lane consumers
 /// use `mixture − vocals − drums − bass` as their "other" rather than the
 /// model's own — see `partition(mixture:)`.
 public struct SeparatedStems: Sendable {
@@ -276,7 +276,7 @@ public final class StemSeparator: @unchecked Sendable {
 
     /// Where a trim gets announced.
     ///
-    /// StemKit cannot see `PlaybackJournal` — CodaCore is deliberately
+    /// StemKit cannot see `PlaybackJournal` — UaenaCore is deliberately
     /// MLX-free and the dependency only runs the other way — so the host wires
     /// this up (`StemSetup`) and StemKit stays a library that
     /// separates audio. Unset, a trim is silent, which is what a plain library

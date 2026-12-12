@@ -1,17 +1,17 @@
-// Sample Coda plugin: search and 30-second previews from the public iTunes
-// Search API. Types: ../coda.d.ts. Keep each capability small: map the
-// service's JSON to Coda's shapes and let the host do the rest.
+// Sample Uaena plugin: search and 30-second previews from the public iTunes
+// Search API. Types: ../uaena.d.ts. Keep each capability small: map the
+// service's JSON to Uaena's shapes and let the host do the rest.
 
 const SEARCH = 'https://itunes.apple.com/search';
 const LOOKUP = 'https://itunes.apple.com/lookup';
 
-/** @param {import('../coda').Coda} coda */
-module.exports.activate = function (coda) {
-  const country = () => coda.storage.get('country', coda.device.language.startsWith('zh') ? 'cn' : 'us');
+/** @param {import('../uaena').Uaena} uaena */
+module.exports.activate = function (uaena) {
+  const country = () => uaena.storage.get('country', uaena.device.language.startsWith('zh') ? 'cn' : 'us');
 
   async function get(url, query) {
-    const response = await coda.net.fetch(url, { query: Object.assign({ country: country() }, query), timeout: 15000 });
-    if (!response.ok) throw coda.sources.error('network', 'HTTP ' + response.status);
+    const response = await uaena.net.fetch(url, { query: Object.assign({ country: country() }, query), timeout: 15000 });
+    if (!response.ok) throw uaena.sources.error('network', 'HTTP ' + response.status);
     return response.json();
   }
 
@@ -19,7 +19,7 @@ module.exports.activate = function (coda) {
     return url ? url.replace(/\/\d+x\d+bb\./, '/600x600bb.') : undefined;
   }
 
-  /** @returns {import('../coda').Song} */
+  /** @returns {import('../uaena').Song} */
   function song(item) {
     return {
       id: String(item.trackId),
@@ -58,7 +58,7 @@ module.exports.activate = function (coda) {
     return json.results || [];
   }
 
-  coda.sources.register({
+  uaena.sources.register({
     id: 'sample-previews',
     capabilities: {
       'search@1': {
@@ -91,7 +91,7 @@ module.exports.activate = function (coda) {
             const [found] = await lookup([item.id]);
             preview = found && found.previewUrl;
           }
-          if (!preview) throw coda.sources.error('no-stream', coda.i18n.text('noPreview'));
+          if (!preview) throw uaena.sources.error('no-stream', uaena.i18n.text('noPreview'));
           return { url: preview, quality: 'standard', format: 'm4a', durationMs: 30000 };
         },
       },
@@ -107,13 +107,13 @@ module.exports.activate = function (coda) {
         async getAlbumDetail(item) {
           const results = await lookup([item.id], 'song');
           const info = results.find((r) => r.wrapperType === 'collection');
-          if (!info) throw coda.sources.error('not-found');
+          if (!info) throw uaena.sources.error('not-found');
           return { album: album(info), songs: results.filter((r) => r.wrapperType === 'track' && r.previewUrl).map(song) };
         },
         async getArtistDetail(item) {
           const results = await lookup([item.id], 'song');
           const info = results.find((r) => r.wrapperType === 'artist');
-          if (!info) throw coda.sources.error('not-found');
+          if (!info) throw uaena.sources.error('not-found');
           return { artist: artist(info), songs: results.filter((r) => r.wrapperType === 'track' && r.previewUrl).map(song) };
         },
         async getArtistAlbums(item, limit, offset) {
@@ -123,20 +123,20 @@ module.exports.activate = function (coda) {
         },
         async getPlaylistDetail(item) {
           if (item.data && item.data.chart) {
-            const feed = await coda.net.fetch('https://rss.applemarketingtools.com/api/v2/' + country() + '/music/most-played/50/songs.json');
+            const feed = await uaena.net.fetch('https://rss.applemarketingtools.com/api/v2/' + country() + '/music/most-played/50/songs.json');
             const json = await feed.json();
             const ids = ((json.feed && json.feed.results) || []).map((r) => r.id);
             const found = ids.length ? await lookup(ids) : [];
             const byId = new Map(found.map((r) => [String(r.trackId), r]));
             return { songs: ids.map((id) => byId.get(String(id))).filter((r) => r && r.previewUrl).map(song) };
           }
-          throw coda.sources.error('not-found');
+          throw uaena.sources.error('not-found');
         },
       },
 
-      'coda.charts@1': {
+      'uaena.charts@1': {
         async getToplists() {
-          return [{ id: 'most-played', title: coda.i18n.text('chart'), type: 'chart', data: { chart: true } }];
+          return [{ id: 'most-played', title: uaena.i18n.text('chart'), type: 'chart', data: { chart: true } }];
         },
       },
     },

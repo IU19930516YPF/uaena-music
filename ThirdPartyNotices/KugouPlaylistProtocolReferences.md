@@ -1,6 +1,6 @@
 # KuGou playlist protocol references
 
-> 2026-12-10 起，应用不再内置音乐平台。酷狗的 Swift 实现已移除，改写为 `coda-plugins` 仓库的 `kugou` 插件。以下为历史版本的记录。
+> 2026-12-10 起，应用不再内置音乐平台。酷狗的 Swift 实现已移除，改写为 `uaena-plugins` 仓库的 `kugou` 插件。以下为历史版本的记录。
 
 Kumone's Swift playlist creation, collection, song-addition and unsubscription
 requests were checked against the public protocol modules in

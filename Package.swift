@@ -3,7 +3,7 @@ import Foundation
 import PackageDescription
 
 // Command Line Tools (no Xcode) ship Testing.framework outside the default
-// search paths. Opt in with CODA_CLT_TESTING=1 to wire it up so `swift test`
+// search paths. Opt in with UAENA_CLT_TESTING=1 to wire it up so `swift test`
 // works there; leave it unset with Xcode (and in CI), where these flags are
 // unnecessary.
 //
@@ -12,17 +12,17 @@ import PackageDescription
 // its canImport(Testing) fails and it silently runs 0 tests; but exposing
 // the swiftmodule during the test-target compile kills the framework
 // autolink and the link fails with undefined Testing symbols):
-//   1. Build once (CODA_CLT_TESTING=1 swift build --build-tests) with NO
+//   1. Build once (UAENA_CLT_TESTING=1 swift build --build-tests) with NO
 //      Testing.swiftmodule symlink present, so the test objects compile
 //      against the framework (autolink intact).
 //   2. ln -sfn "$CLT/Frameworks/Testing.framework/Versions/A/Modules/\
 //      Testing.swiftmodule" .build/arm64-apple-macosx/debug/Modules/ ,
-//      rm -rf .build/arm64-apple-macosx/debug/CodaPackageTests.derived ,
-//      then CODA_CLT_TESTING=1 swift test — the runner regenerates with
+//      rm -rf .build/arm64-apple-macosx/debug/UaenaPackageTests.derived ,
+//      then UAENA_CLT_TESTING=1 swift test — the runner regenerates with
 //      Testing visible while the cached test objects keep their autolink
 //      records.
 let cltDeveloperDir = "/Library/Developer/CommandLineTools/Library/Developer"
-let cltHasTesting = ProcessInfo.processInfo.environment["CODA_CLT_TESTING"] == "1"
+let cltHasTesting = ProcessInfo.processInfo.environment["UAENA_CLT_TESTING"] == "1"
 let cltTestingSwiftSettings: [SwiftSetting] = cltHasTesting
     ? [.unsafeFlags(["-F", cltDeveloperDir + "/Frameworks"])]
     : []
@@ -35,23 +35,23 @@ let cltTestingLinkerSettings: [LinkerSetting] = cltHasTesting
     : []
 
 let package = Package(
-    name: "Coda",
+    name: "Uaena",
     defaultLocalization: "zh-Hans",
     platforms: [.macOS("15.0"), .iOS("16.0")],
     products: [
-        .executable(name: "Coda", targets: ["CodaLauncher"]),
-        .library(name: "CodaCore", targets: ["CodaCore"]),
+        .executable(name: "Uaena", targets: ["UaenaLauncher"]),
+        .library(name: "UaenaCore", targets: ["UaenaCore"]),
     ],
     dependencies: [
         .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.9.5"),
     ],
     targets: [
         .target(
-            name: "CodaCore",
+            name: "UaenaCore",
             dependencies: [
                 .product(name: "Sparkle", package: "Sparkle", condition: .when(platforms: [.macOS])),
             ],
-            path: "Sources/Coda",
+            path: "Sources/Uaena",
             exclude: ["Resources"],
             resources: [
                 .copy("Features/Home/QishuiModeIcons"),
@@ -65,9 +65,9 @@ let package = Package(
             ]
         ),
         .executableTarget(
-            name: "CodaLauncher",
+            name: "UaenaLauncher",
             dependencies: [
-                "CodaCore",
+                "UaenaCore",
                 .product(name: "Sparkle", package: "Sparkle", condition: .when(platforms: [.macOS])),
             ],
             path: "Sources/MacOS",
@@ -80,9 +80,9 @@ let package = Package(
             ]
         ),
         .testTarget(
-            name: "CodaCoreTests",
-            dependencies: ["CodaCore"],
-            path: "Tests/CodaCoreTests",
+            name: "UaenaCoreTests",
+            dependencies: ["UaenaCore"],
+            path: "Tests/UaenaCoreTests",
             resources: [.copy("Fixtures")],
             swiftSettings: [
                 .swiftLanguageMode(.v5),

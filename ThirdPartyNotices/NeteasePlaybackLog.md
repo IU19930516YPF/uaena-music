@@ -1,8 +1,8 @@
 # NetEase client-log protocol
 
-> 2026-12-10 起，应用不再内置音乐平台。`NeteasePlaybackLog.swift` 已从本仓库移除，相应实现位于 `coda-plugins` 仓库的 `netease` 插件。以下为历史版本的记录。
+> 2026-12-10 起，应用不再内置音乐平台。`NeteasePlaybackLog.swift` 已从本仓库移除，相应实现位于 `uaena-plugins` 仓库的 `netease` 插件。以下为历史版本的记录。
 
-`Sources/Coda/Core/API/NeteasePlaybackLog.swift` adapts the NCBL v3 framing,
+`Sources/Uaena/Core/API/NeteasePlaybackLog.swift` adapts the NCBL v3 framing,
 ChaCha20 stream encryption, fixed-modulus key wrapping and multipart upload
 contract from NeteaseCloudMusicApiEnhanced/api-enhanced, commit
 `984cc021b8598cf94c22134f32a8426887fb2de7`, `util/ncbl.js` and
@@ -15,7 +15,7 @@ implements the binary protocol in Swift without a JavaScript runtime. Its
 event builder reports actual playback data and omits upstream's fabricated
 UI referral chains and hardcoded fee/membership/audio-effect values.
 
-The fixture `Tests/CodaCoreTests/Fixtures/ncbl-reference.json` was generated
+The fixture `Tests/UaenaCoreTests/Fixtures/ncbl-reference.json` was generated
 offline using that JavaScript implementation, fixed entropy, synthetic
 credentials and Node 24 Zstandard compression. It contains no user data.
 Production uses standards-compliant raw-block Zstandard frames; independent

@@ -2,7 +2,7 @@
 # Publish the two separation checkpoints as assets of the `stem-models-v1`
 # GitHub release — the route the app itself downloads from.
 #
-# Coda still does not *distribute* weights inside its own AGPL-3.0-or-later
+# Uaena still does not *distribute* weights inside its own AGPL-3.0-or-later
 # build: this is a release of two MIT-licensed, upstream-derived files that the
 # app pulls on demand, with the same hardcoded SHA-256 checked on arrival that
 # `Sources/StemKit/Weights/ModelStore.swift` has always pinned. What the release
@@ -12,9 +12,9 @@
 #
 #   Scripts/publish-stem-models.sh [models-dir]
 #
-# Default models-dir: ~/Library/Application Support/wow.caicai.coda.dev/Models
+# Default models-dir: ~/Library/Application Support/app.uaena.music.dev/Models
 #
-# Prerequisites: `gh` authenticated with write access to XerWandeRer/coda, and
+# Prerequisites: `gh` authenticated with write access to XerWandeRer/uaena, and
 # both files already built locally (Scripts/fetch-4stem-checkpoint.sh for the
 # four-stem one). Nothing is uploaded whose digest does not match the manifest.
 #
@@ -24,19 +24,19 @@ set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/Scripts/app-identity.sh"
 TAG="stem-models-v1"
-MODELS_DIR="${1:-$HOME/Library/Application Support/wow.caicai.coda.dev/Models}"
+MODELS_DIR="${1:-$HOME/Library/Application Support/app.uaena.music.dev/Models}"
 
 VOCALS="$MODELS_DIR/mel_roformer_vocals.safetensors"
 FOUR_STEM="$MODELS_DIR/bs_roformer_4stem.safetensors"
 
 # Must match ModelDescriptor in Sources/StemKit/Weights/ModelStore.swift and
-# StemModelSpec in Sources/Coda/Core/Stems/StemModelDownloader.swift.
+# StemModelSpec in Sources/Uaena/Core/Stems/StemModelDownloader.swift.
 VOCALS_SHA="ef4aa052845a868cfaff93611477bd8f54d8081bc32f2742a9b3c738f0821191"
 VOCALS_BYTES=67402202
 FOUR_STEM_SHA="bc21feafc525b7431d9ad1006c4030b6ea953d0af05b0b5da4ba961eb41da141"
 FOUR_STEM_BYTES=263558304
 
-NOTES="Stem separation checkpoints for Coda's AutoMix 增强过渡.
+NOTES="Stem separation checkpoints for Uaena's AutoMix 增强过渡.
 
 - mel_roformer_vocals.safetensors — Mel-Band RoFormer vocals v1 (ZFTurbo, MIT), fp16 safetensors, 67,402,202 B
   sha256 $VOCALS_SHA
@@ -44,7 +44,7 @@ NOTES="Stem separation checkpoints for Coda's AutoMix 增强过渡.
   sha256 $FOUR_STEM_SHA
 
 Both digests are hardcoded in the app; a file that does not match is deleted rather than used.
-Weights are MIT and belong to their upstream authors; Coda itself is AGPL-3.0-or-later."
+Weights are MIT and belong to their upstream authors; Uaena itself is AGPL-3.0-or-later."
 
 command -v gh >/dev/null || { echo "gh not found — install the GitHub CLI" >&2; exit 1; }
 

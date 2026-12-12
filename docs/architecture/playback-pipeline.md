@@ -121,7 +121,7 @@ flowchart TD
 - 档位与 LX Music 一致：`128k`、`192k`、`320k`、`flac`、`flac24bit`、`hires`、`atmos`、`atmos_plus`、`master`，只请求脚本声明过的档位；脚本未列出档位时只用 LX 的基础四档（128k、320k、flac、flac24bit）。期望音质对应：标准 → 128k，较高 → 192k（未声明则 320k），极高 → 320k，无损 → flac，Hi-Res → hires，母带 / 最高 → master。全景声（atmos 系列）只在开启“优先全景声”时请求，降档不经过它。
 - 找歌：所属平台用自己的歌曲 ID；网易云、QQ、酷狗用各自搜索；酷我用波点插件的曲库搜索（波点 ID 就是酷我 rid，未安装波点插件时酷我找不到歌）；咪咕用与 LX Music 相同的 jadeite 搜索与签名，`musicInfo` 带 `songmid`、`copyrightId`、`albumId`；汽水歌曲用自己的曲目 ID，其他歌用汽水插件搜索，`songmid` 为汽水曲目 ID。搜索结果（含“没找到”）缓存 10 分钟（`CustomSourceSongSearch`）。
 - 检查读文件开头 42 字节（开头是 ID3 标签时再读标签后的 42 字节），按内容判断格式，不信服务器的 Content-Type（QQ 音乐把 FLAC 标成 `audio/x-ogg`）。不是音频（加密文件、错误页）直接算失败并把开头字节记入诊断日志；再判断 FLAC 采样率与位深、文件大小和估算码率，估算码率低于 96 kbps（AAC 为 48 kbps）视为试听片段。
-- 加密文件（QQ 音乐的 mflac/mgg，经统一解密入口 `ContentDecryption`）：密钥依次取脚本返回的 `ekey`（宿主把 `{url, ekey}` 转成带 `#coda-ekey=` fragment 的地址，fragment 不会发给服务器）、地址里的 `ekey` 参数、文件尾部内嵌的密钥（QTag 或长度前缀）、QQ 音乐按文件名匿名给出的密钥（`GetEkey`）。检查时只解密开头几十字节判断格式与音质；胜出后 QMC 流与可快速起播的汽水流边下边解，其余整首下载并解密成本地文件再播放，最近 3 个解密文件留作重播。密文按字节偏移异或，任意片段可单独解密。取不到密钥时快速失败、降到下一档。酷我自家的 mflac 密钥另有一层加密，暂不支持。
+- 加密文件（QQ 音乐的 mflac/mgg，经统一解密入口 `ContentDecryption`）：密钥依次取脚本返回的 `ekey`（宿主把 `{url, ekey}` 转成带 `#uaena-ekey=` fragment 的地址，fragment 不会发给服务器）、地址里的 `ekey` 参数、文件尾部内嵌的密钥（QTag 或长度前缀）、QQ 音乐按文件名匿名给出的密钥（`GetEkey`）。检查时只解密开头几十字节判断格式与音质；胜出后 QMC 流与可快速起播的汽水流边下边解，其余整首下载并解密成本地文件再播放，最近 3 个解密文件留作重播。密文按字节偏移异或，任意片段可单独解密。取不到密钥时快速失败、降到下一档。酷我自家的 mflac 密钥另有一层加密，暂不支持。
 - 检查、整首下载和自定义音源下载都使用 LX Music 的浏览器 User-Agent。
 - 每个结果带 `CustomSourcePin`（脚本、平台、档位），音源优选靠它标出正在播放的行。
 - 脚本运行在 JavaScriptCore 里（`LXScriptRuntime`），兼容 LX Music 的 userApi 协议。

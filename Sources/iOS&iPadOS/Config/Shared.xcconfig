@@ -7,13 +7,13 @@
 // Project Identity
 // ==========================================
 #include "../../../Config/AppIdentity.xcconfig"
-CODA_IOS_CONFIG_DIR = $(SRCROOT)/../Sources/iOS&iPadOS/Config
-PRODUCT_NAME = CodaIOS
-PRODUCT_BUNDLE_IDENTIFIER = $(CODA_BUNDLE_IDENTIFIER)
+UAENA_IOS_CONFIG_DIR = $(SRCROOT)/../Sources/iOS&iPadOS/Config
+PRODUCT_NAME = UaenaIOS
+PRODUCT_BUNDLE_IDENTIFIER = $(UAENA_BUNDLE_IDENTIFIER)
 // PRODUCT_DISPLAY_NAME is not a real build setting; the Home Screen
 // name comes from CFBundleDisplayName.
-INFOPLIST_KEY_CFBundleDisplayName = $(CODA_APP_NAME)
-// CodaReleaseRepository and CodaDeveloperName are declared in Config/Info.plist.
+INFOPLIST_KEY_CFBundleDisplayName = $(UAENA_APP_NAME)
+// UaenaReleaseRepository and UaenaDeveloperName are declared in Config/Info.plist.
 MARKETING_VERSION = 0.1.6
 CURRENT_PROJECT_VERSION = 1
 DEVELOPMENT_TEAM =
@@ -38,14 +38,14 @@ GENERATE_INFOPLIST_FILE = YES
 // devices letterboxed in compatibility mode (#71).
 // UIBackgroundModes likewise has no INFOPLIST_KEY_ setting and must come
 // from the partial Info.plist merged with the generated one.
-CODA_INFOPLIST_FILE = $(CODA_IOS_CONFIG_DIR)/Info.plist
+UAENA_INFOPLIST_FILE = $(UAENA_IOS_CONFIG_DIR)/Info.plist
 INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationLandscapeRight UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown
 
 // ==========================================
 // Entitlements
 // ==========================================
-CODA_ENTITLEMENTS_FILE = $(CODA_IOS_CONFIG_DIR)/CodaIOS.entitlements
+UAENA_ENTITLEMENTS_FILE = $(UAENA_IOS_CONFIG_DIR)/UaenaIOS.entitlements
 
 // ==========================================
 // Optional capability overlays
@@ -57,5 +57,5 @@ CODA_ENTITLEMENTS_FILE = $(CODA_IOS_CONFIG_DIR)/CodaIOS.entitlements
 // add both. `#include?` is the optional form — a missing file is not an error.
 #include? "CarPlay.local.xcconfig"
 
-INFOPLIST_FILE = $(CODA_INFOPLIST_FILE)
-CODE_SIGN_ENTITLEMENTS = $(CODA_ENTITLEMENTS_FILE)
+INFOPLIST_FILE = $(UAENA_INFOPLIST_FILE)
+CODE_SIGN_ENTITLEMENTS = $(UAENA_ENTITLEMENTS_FILE)

@@ -12,15 +12,15 @@ set -eu  # no pipefail: a grep that matches nothing is a count of 0
 cd "$(dirname "$0")/.."
 
 BASELINE="Scripts/platform-branch-baseline.txt"
-ALLOWED='^Sources/Coda/Core/(API/Shared/Platform|Decryption)/'
+ALLOWED='^Sources/Uaena/Core/(API/Shared/Platform|Decryption)/'
 
 folder() {
   case "$1" in
-    netease) echo "Sources/Coda/Core/API/Netease/" ;;
-    qq) echo "Sources/Coda/Core/API/QQMusic/" ;;
-    kugou) echo "Sources/Coda/Core/API/Kugou/" ;;
-    qishui) echo "Sources/Coda/Core/API/Qishui/" ;;
-    bodian) echo "Sources/Coda/Core/API/Bodian/" ;;
+    netease) echo "Sources/Uaena/Core/API/Netease/" ;;
+    qq) echo "Sources/Uaena/Core/API/QQMusic/" ;;
+    kugou) echo "Sources/Uaena/Core/API/Kugou/" ;;
+    qishui) echo "Sources/Uaena/Core/API/Qishui/" ;;
+    bodian) echo "Sources/Uaena/Core/API/Bodian/" ;;
   esac
 }
 
@@ -43,10 +43,10 @@ declare -a NAMES=(platformBranches neteaseAPIOutsideNetease requireNetease platf
 current() {
   case "$1" in
     platformBranches) platform_branches ;;
-    neteaseAPIOutsideNetease) count 'NeteaseAPI\.' '^Sources/Coda/Core/API/Netease/' ;;
+    neteaseAPIOutsideNetease) count 'NeteaseAPI\.' '^Sources/Uaena/Core/API/Netease/' ;;
     requireNetease) count 'requireNetease\(\)' '^$' ;;
     # PlatformCatalogStore methods named after one platform (createQQPlaylist, qqDailySongs, …).
-    platformSpecificPlatformAPICalls) count 'PlatformCatalogStore\.shared\.([a-z]+(QQ|Kugou|Qishui|Bodian)|(qq|kugou|qishui|bodian))[A-Za-z]*' '^Sources/Coda/Core/API/Shared/PlatformCatalogStore\.swift' ;;
+    platformSpecificPlatformAPICalls) count 'PlatformCatalogStore\.shared\.([a-z]+(QQ|Kugou|Qishui|Bodian)|(qq|kugou|qishui|bodian))[A-Za-z]*' '^Sources/Uaena/Core/API/Shared/PlatformCatalogStore\.swift' ;;
   esac
 }
 

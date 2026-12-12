@@ -1,9 +1,9 @@
 #if os(macOS)
 import Foundation
-import CodaCore
+import UaenaCore
 import StemKit
 
-// The app's half of the stem wiring. CodaCore stays MLX-free: it asks for a
+// The app's half of the stem wiring. UaenaCore stays MLX-free: it asks for a
 // vocal stem through a closure, and this is where that closure comes from.
 //
 // Installing one is what turns AutoMix's stem techniques from an EQ
@@ -23,12 +23,12 @@ enum StemSetup {
         // already on disk. It is not auto-downloaded (upstream ships a PyTorch
         // pickle; see `Scripts/fetch-4stem-checkpoint.sh`), so the common case
         // is nil and every four-lane gesture plays its two-lane form.
-        let full: CodaCore.FullStemProvider? = ResidentStemSeparator.hasFourStem()
+        let full: UaenaCore.FullStemProvider? = ResidentStemSeparator.hasFourStem()
             ? VocalStemCache.cachingFull { request in
-                var lanes: [CodaCore.StemLane: [[Float]]] = [:]
+                var lanes: [UaenaCore.StemLane: [[Float]]] = [:]
                 for (lane, channels) in try ResidentStemSeparator.shared.stems(
                     samples: request.samples, sampleRate: request.sampleRate) {
-                    lanes[CodaCore.StemLane(rawValue: lane.rawValue)!] = channels
+                    lanes[UaenaCore.StemLane(rawValue: lane.rawValue)!] = channels
                 }
                 return lanes
             }

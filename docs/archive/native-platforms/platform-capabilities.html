@@ -2,10 +2,10 @@
 <html lang="zh-Hans">
 <head>
 <meta charset="utf-8">
-<title>Coda 四平台能力总览</title>
+<title>Uaena 四平台能力总览</title>
 <!--
-  数据来源：Sources/Coda/Core/API/MusicServiceCatalog.swift（界面据此决定功能是否出现），
-  并于 2026-11-10 在 Mac 版 Coda Dev 中逐平台核对首页、精选、搜索标签、侧栏与云盘。
+  数据来源：Sources/Uaena/Core/API/MusicServiceCatalog.swift（界面据此决定功能是否出现），
+  并于 2026-11-10 在 Mac 版 Uaena Dev 中逐平台核对首页、精选、搜索标签、侧栏与云盘。
   重新生成 PNG：
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --hide-scrollbars \
     --force-device-scale-factor=2 --window-size=1672,1110 --virtual-time-budget=3000 \
@@ -60,7 +60,7 @@
 <body>
 <svg id="links"></svg>
 <div id="wrap"></div>
-<div id="foot">● 已接入　○ 未接入　·　依据 MusicServiceCatalog 能力契约，2026-11-10 更新并在 Mac 版 Coda Dev 核对　·　顺序：网易云 · QQ 音乐 · 酷狗 · 汽水</div>
+<div id="foot">● 已接入　○ 未接入　·　依据 MusicServiceCatalog 能力契约，2026-11-10 更新并在 Mac 版 Uaena Dev 核对　·　顺序：网易云 · QQ 音乐 · 酷狗 · 汽水</div>
 <script>
 // 每项 [名称, 网易云, QQ, 酷狗, 汽水]，1 = 已接入
 const cards = [
@@ -90,7 +90,7 @@ const cards = [
     ['移歌',1,1,1,1], ['歌单改名',0,1,1,1], ['收藏歌单',1,1,1,1] ] },
   { t: '云盘与下载', s: '云端文件与离线保存', c: '#1fa0e8', bg: '#eef8ff', i: '☁', span: 4, items: [
     ['音乐云盘',1,1,1,0], ['云盘上传 / 删除',1,0,1,0], ['离线下载',1,0,1,0] ] },
-  { t: '平台无关能力', s: '由 Coda 播放器统一提供', c: '#2f6bff', bg: '#eef3ff', i: '⚙', span: 4, free: [
+  { t: '平台无关能力', s: '由 Uaena 播放器统一提供', c: '#2f6bff', bg: '#eef3ff', i: '⚙', span: 4, free: [
     'AutoMix 衔接','分轨分离','响度补偿','音频频谱','AirPlay','CarPlay','罗马音 / 假名','跨平台换源','偏好 / 进度同步','桌面歌词' ] },
 ];
 const plat = ['ne','qq','kg','qs'];
@@ -99,7 +99,7 @@ cards.forEach(c => {
   const el = document.createElement('section');
   if (!c) {
     el.className = 'card'; el.id = 'hero';
-    el.innerHTML = `<div class="box"><div class="wave">🎧</div><h1>Coda 四平台能力</h1>
+    el.innerHTML = `<div class="box"><div class="wave">🎧</div><h1>Uaena 四平台能力</h1>
       <div class="s">一个界面，统一网易云、QQ 音乐、酷狗与汽水</div>
       <div class="legend"><span><i style="background:var(--ne)"></i>网易云</span><span><i style="background:var(--qq)"></i>QQ</span><span><i style="background:var(--kg)"></i>酷狗</span><span><i style="background:var(--qs)"></i>汽水</span></div>
       <div class="hint">macOS 15+ · iPhone · iPad · SwiftUI 原生</div></div>`;

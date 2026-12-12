@@ -17,7 +17,7 @@
 
 ## 平台如何声明内容
 
-平台描述（`PlatformDescriptor`）给出首页模块顺序 `homeModules` 与栏位 `homeFeed`（标题、版式 `songs` / `playlists`、是否需要登录、缺失是否视为空）；插件经 `coda.home@1` 提供数据，界面按版式渲染，不判断具体平台。类型定义见 `Core/API/Shared/Platform/Models/HomeSection.swift`，插件侧写法见[开发说明书](../../PluginSDK/GUIDE.md#codahome1-首页)。
+平台描述（`PlatformDescriptor`）给出首页模块顺序 `homeModules` 与栏位 `homeFeed`（标题、版式 `songs` / `playlists`、是否需要登录、缺失是否视为空）；插件经 `uaena.home@1` 提供数据，界面按版式渲染，不判断具体平台。类型定义见 `Core/API/Shared/Platform/Models/HomeSection.swift`，插件侧写法见[开发说明书](../../PluginSDK/GUIDE.md#uaenahome1-首页)。
 
 ## 加载与隔离
 

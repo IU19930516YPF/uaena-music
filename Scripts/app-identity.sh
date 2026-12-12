@@ -1,11 +1,11 @@
 #!/bin/bash
 # Read the literal shared settings without evaluating configuration as shell code.
-CODA_IDENTITY_CONFIG="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/Config/AppIdentity.xcconfig"
-coda_setting() {
-  awk -v key="$1" '$1 == key && $2 == "=" { sub(/^[^=]*=[[:space:]]*/, ""); sub(/[[:space:]]*$/, ""); print; exit }' "$CODA_IDENTITY_CONFIG"
+UAENA_IDENTITY_CONFIG="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/Config/AppIdentity.xcconfig"
+uaena_setting() {
+  awk -v key="$1" '$1 == key && $2 == "=" { sub(/^[^=]*=[[:space:]]*/, ""); sub(/[[:space:]]*$/, ""); print; exit }' "$UAENA_IDENTITY_CONFIG"
 }
-APP_NAME="$(coda_setting CODA_APP_NAME)"
-BUNDLE_ID="$(coda_setting CODA_BUNDLE_IDENTIFIER)"
+APP_NAME="$(uaena_setting UAENA_APP_NAME)"
+BUNDLE_ID="$(uaena_setting UAENA_BUNDLE_IDENTIFIER)"
 DEV_BUNDLE_ID="$BUNDLE_ID.dev"
-REPO="$(coda_setting CODA_REPOSITORY)"
-DEVELOPER_NAME="$(coda_setting CODA_DEVELOPER_NAME)"
+REPO="$(uaena_setting UAENA_REPOSITORY)"
+DEVELOPER_NAME="$(uaena_setting UAENA_DEVELOPER_NAME)"
