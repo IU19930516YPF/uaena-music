@@ -1,0 +1,50 @@
+{
+  "name": "常用音乐插件源",
+  "plugins": [
+    {
+      "id": "bodian",
+      "name": "波点音乐",
+      "version": "1.0.1",
+      "description": "接入波点音乐，支持扫码登录、曲库与歌单管理、搜索、首页推荐、排行榜与发现浏览。按登录账号权限支持标准至 Hi-Res、臻品音质、臻品全景声及臻品母带播放，并提供逐字歌词与评论。请求签名与登录流程移植自 bodian-music-api（AGPL-3.0）。",
+      "author": "coda-plugins",
+      "url": "https://cdn.jsdelivr.net/gh/GJY1026/coda-plugins@main/plugins/bodian.codaplugin",
+      "sha256": "c5ba9a4b911787ff7f23580d38a3cff51cf19cf7e0b630693daf70ba693c09a5"
+    },
+    {
+      "id": "kugou",
+      "name": "酷狗音乐",
+      "version": "1.0.1",
+      "description": "接入酷狗音乐，支持扫码登录、曲库与歌单管理、搜索、首页推荐、每日推荐、私人漫游、排行榜、歌单广场、新碟与热门歌手。按登录账号权限支持标准至 Hi-Res、蝰蛇全景声及蝰蛇母带播放，并提供歌词、评论、播放历史与听歌排行、云盘管理及播放记录上报。",
+      "author": "coda-plugins",
+      "url": "https://cdn.jsdelivr.net/gh/GJY1026/coda-plugins@main/plugins/kugou.codaplugin",
+      "sha256": "ff39ffc650b35c17e0e6766400c9fce9214fbb259858c451b18c7eb32ca51822"
+    },
+    {
+      "id": "netease",
+      "name": "网易云音乐",
+      "version": "1.0.1",
+      "description": "接入网易云音乐，支持扫码登录、曲库与歌单管理、搜索、首页推荐、每日推荐、私人漫游、心动模式、排行榜与歌单广场。按登录账号权限支持标准至 Hi-Res、高清臻音、沉浸环绕声及超清母带播放，并提供逐字歌词与翻译、评论、听歌排行、云盘管理与听歌记录上报。",
+      "author": "coda-plugins",
+      "url": "https://cdn.jsdelivr.net/gh/GJY1026/coda-plugins@main/plugins/netease.codaplugin",
+      "sha256": "700fd87f2ff41e6d8da15f347b0a1a0ceba5f0d239408c885d9359fbb6875239"
+    },
+    {
+      "id": "qishui",
+      "name": "汽水音乐",
+      "version": "1.0.1",
+      "description": "接入汽水音乐，支持扫码登录、曲库与歌单管理、搜索、首页推荐、电台、排行榜与发现浏览。按登录账号权限支持标准至 Hi-Res 及全景声播放，并提供逐字歌词与评论。协议参考 guowenye/qishui-api（MIT）、libresoda（AGPL-3.0）与 SodaM 的公开签名服务。",
+      "author": "coda-plugins",
+      "url": "https://cdn.jsdelivr.net/gh/GJY1026/coda-plugins@main/plugins/qishui.codaplugin",
+      "sha256": "40622c223eac7d8052372fb497368a5ea3bcfcf3e427059e713d51bce01b7a47"
+    },
+    {
+      "id": "qq",
+      "name": "QQ 音乐",
+      "version": "1.0.1",
+      "description": "接入 QQ 音乐，支持 QQ 与微信扫码登录、曲库与歌单管理、搜索、首页推荐、每日 30 首、猜你喜欢、雷达电台、排行榜、歌单分类、新碟与歌手浏览。按登录账号权限支持标准至 Hi-Res、臻品音质、臻品全景声及臻品母带播放，并提供歌词与翻译、评论、听歌排行与微云音乐。",
+      "author": "coda-plugins",
+      "url": "https://cdn.jsdelivr.net/gh/GJY1026/coda-plugins@main/plugins/qq.codaplugin",
+      "sha256": "dc5e1d5d6355ebf5bfb071c96b6577f1d60f0dc5c375f74195919b4f8fd06be3"
+    }
+  ]
+}

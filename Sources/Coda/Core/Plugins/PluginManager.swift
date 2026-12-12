@@ -193,6 +193,7 @@ final class PluginManager: ObservableObject {
         let task = Task { @MainActor in
             PluginInterface.shared.install()
             load()
+            await PresetInstaller.installPluginsIfNeeded(manager: self)
             #if DEBUG
             loadDevelopmentPlugins()
             #endif
@@ -626,6 +627,14 @@ final class PluginManager: ObservableObject {
         }
         let index = try await Self.fetchIndex(url)
         indexes.removeAll { $0.url == index.url }
+        indexes.append(index)
+        save()
+        refreshUpdates()
+    }
+
+    /// Adds a bundled preset index without fetching it (entries ship in the app).
+    func presetAddIndexIfMissing(_ index: PluginIndex) {
+        guard !indexes.contains(where: { $0.url == index.url }) else { return }
         indexes.append(index)
         save()
         refreshUpdates()

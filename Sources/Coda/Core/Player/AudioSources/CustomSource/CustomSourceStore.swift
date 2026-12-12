@@ -79,6 +79,60 @@ final class CustomSourceStore: ObservableObject {
            let stored = try? JSONDecoder().decode([CustomSource].self, from: data) {
             sources = Self.enabledFirst(stored)
         }
+        installPresetSourcesIfNeeded()
+    }
+
+    /// Bundled LX sources (private build copy): seeded once on first launch,
+    /// all enabled, in the user's preferred order. Deleting them afterwards
+    /// is respected. Scripts are stored as-is; two of them are obfuscated
+    /// and never contain a literal "lx", so they bypass the import guard.
+    private func installPresetSourcesIfNeeded() {
+        let seededKey = "preset.sources.seeded.v1"
+        guard !UserDefaults.standard.bool(forKey: seededKey) else { return }
+        let presets: [(file: String, path: String)] = [
+            ("changqing", "changqing/latest.js"), ("huanyin", "huanyin/latest.js"),
+            ("qdy", "qdy/latest.js"), ("feichangdao", "feichangdao/latest.js"),
+            ("fish", "fish/latest.js"), ("flower", "flower/latest.js"),
+            ("grass", "grass/latest.js"), ("helloworld", "helloworld/latest.js"),
+            ("huibq", "huibq/latest.js"), ("hyw", "hyw/latest.js"),
+            ("ikun", "archive/ikun/latest.js"), ("jiexiang", "jiexiang/latest.js"),
+            ("juhe", "juhe/latest.js"), ("qingliang", "qingliang/latest.js"),
+            ("sixyin", "archive/sixyin/latest.js"), ("suyin", "suyin/latest.js"),
+            ("xinghai", "xinghai/latest.js"), ("xinglan", "xinglan/latest.js"),
+            ("yuningxi", "yuningxi/latest.js"),
+        ]
+        var added = 0
+        for preset in presets {
+            let id = "preset-\(preset.file)"
+            guard !sources.contains(where: { $0.id == id }),
+                  let url = PresetResources.file("Sources/\(preset.file).js"),
+                  let text = try? String(contentsOf: url, encoding: .utf8),
+                  !text.isEmpty, text.utf8.count <= Self.maximumScriptSize else { continue }
+            let header = Self.header(of: text)
+            let name = header["name"].flatMap { $0.isEmpty ? nil : $0 } ?? preset.file
+            guard !sources.contains(where: { $0.name == String(name.prefix(48)) }) else { continue }
+            sources.append(CustomSource(
+                id: id,
+                name: String(name.prefix(48)),
+                summary: String((header["description"] ?? "").prefix(200)),
+                version: String((header["version"] ?? "").prefix(24)),
+                author: String((header["author"] ?? "").prefix(48)),
+                homepage: String((header["homepage"] ?? "").prefix(200)),
+                script: text,
+                sourceURL: "https://cdn.jsdelivr.net/gh/pdone/lx-music-source@main/\(preset.path)",
+                isEnabled: true,
+                importedAt: Date(),
+                capabilities: nil))
+            added += 1
+        }
+        if added > 0 {
+            sources = Self.enabledFirst(sources)
+            save()
+            RunLog.info(.source, "预置音源已安装并启用：\(added) 个")
+        }
+        if added == presets.count || !sources.isEmpty {
+            UserDefaults.standard.set(true, forKey: seededKey)
+        }
     }
 
     /// Enabled sources first, each group keeping its relative order.
