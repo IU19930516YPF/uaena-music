@@ -16,6 +16,7 @@ public final class RemoteControl {
         var thermal: Thermal?
         var features: Features?
         var logUpload: LogUpload?
+        var sources: [RemoteSourceUpdate] = []
         var commands: [Command] = []
 
         struct Thermal: Decodable {
@@ -39,13 +40,14 @@ public final class RemoteControl {
         }
 
         init(version: Int) { self.version = version }
-        enum CodingKeys: String, CodingKey { case version, thermal, features, logUpload, commands }
+        enum CodingKeys: String, CodingKey { case version, thermal, features, logUpload, sources, commands }
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
             thermal = try c.decodeIfPresent(Thermal.self, forKey: .thermal)
             features = try c.decodeIfPresent(Features.self, forKey: .features)
             logUpload = try c.decodeIfPresent(LogUpload.self, forKey: .logUpload)
+            sources = try c.decodeIfPresent([RemoteSourceUpdate].self, forKey: .sources) ?? []
             commands = try c.decodeIfPresent([Command].self, forKey: .commands) ?? []
         }
     }
@@ -83,6 +85,9 @@ public final class RemoteControl {
         else { return }   // 拉不到用默认值，不报错打扰
         config = decoded
         apply()
+        if !decoded.sources.isEmpty {
+            await CustomSourceStore.shared.applyRemoteUpdates(decoded.sources)
+        }
         await runCommands()
     }
 

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import os.log
 
@@ -21,6 +22,15 @@ struct CustomSource: Codable, Identifiable, Hashable, Sendable {
         ["name": name, "description": summary, "version": version, "author": author,
          "homepage": homepage, "rawScript": script]
     }
+}
+
+/// One entry of the daily audited source manifest in remote-config.json.
+struct RemoteSourceUpdate: Decodable {
+    var id: String        // preset slug, e.g. "changqing"
+    var name: String?
+    var version: String
+    var url: String       // https download address of the audited script
+    var sha256: String    // pinned digest of the audited script
 }
 
 /// The user's imported audio sources: stored in Application Support, tried in
@@ -115,19 +125,25 @@ final class CustomSourceStore: ObservableObject {
                 ? preset.path
                 : "https://cdn.jsdelivr.net/gh/pdone/lx-music-source@main/\(preset.path)"
             if let index = sources.firstIndex(where: { $0.id == id }) {
+                // A remotely updated preset (daily audited manifest) wins over
+                // the bundled copy; never revert it on launch.
+                let remoteHashes = UserDefaults.standard.dictionary(forKey: Self.remoteHashKey) as? [String: String] ?? [:]
+                let isRemoteCurrent = remoteHashes[id] == Self.sha256Hex(sources[index].script)
                 // Zero-operation upgrade: bundled preset script replaces the
                 // previously seeded copy whenever it changes (e.g. HYW
                 // v1.3.0, helloworld v260925 in 0.6.6).
-                if sources[index].script != text || !sources[index].isEnabled {
-                    sources[index].name = String(name.prefix(48))
-                    sources[index].summary = String((header["description"] ?? "").prefix(200))
-                    sources[index].version = String((header["version"] ?? "").prefix(24))
-                    sources[index].author = String((header["author"] ?? "").prefix(48))
-                    sources[index].homepage = String((header["homepage"] ?? "").prefix(200))
-                    sources[index].script = text
-                    sources[index].sourceURL = sourceURL
+                if !isRemoteCurrent && sources[index].script != text || !sources[index].isEnabled {
+                    if !isRemoteCurrent {
+                        sources[index].name = String(name.prefix(48))
+                        sources[index].summary = String((header["description"] ?? "").prefix(200))
+                        sources[index].version = String((header["version"] ?? "").prefix(24))
+                        sources[index].author = String((header["author"] ?? "").prefix(48))
+                        sources[index].homepage = String((header["homepage"] ?? "").prefix(200))
+                        sources[index].script = text
+                        sources[index].sourceURL = sourceURL
+                        sources[index].capabilities = nil
+                    }
                     sources[index].isEnabled = true
-                    sources[index].capabilities = nil
                     added += 1
                 }
                 continue
@@ -164,6 +180,71 @@ final class CustomSourceStore: ObservableObject {
 
     var enabledSources: [CustomSource] { sources.filter(\.isEnabled) }
     var hasEnabledSources: Bool { sources.contains(where: \.isEnabled) }
+
+    // MARK: - Remote daily updates
+
+    static let remoteHashKey = "uaena.remote.sourceHashes"
+
+    nonisolated static func sha256Hex(_ text: String) -> String {
+        SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Applies the assistant-audited daily manifest from remote-config.json.
+    /// Only existing preset sources can be updated; each script is downloaded
+    /// over HTTPS and must match the pinned SHA-256, otherwise the old script
+    /// is kept untouched. No user action, no new IPA needed.
+    func applyRemoteUpdates(_ updates: [RemoteSourceUpdate]) async {
+        var hashes = UserDefaults.standard.dictionary(forKey: Self.remoteHashKey) as? [String: String] ?? [:]
+        var changed = 0
+        for update in updates {
+            let id = "preset-\(update.id)"
+            guard let index = sources.firstIndex(where: { $0.id == id }) else { continue }
+            let expected = update.sha256.lowercased()
+            if Self.sha256Hex(sources[index].script) == expected {
+                hashes[id] = expected
+                continue
+            }
+            guard let url = URL(string: update.url), url.scheme?.lowercased() == "https" else {
+                RunLog.warning(.source, "远程音源 \(update.id)：地址不是 https，已保留旧版")
+                continue
+            }
+            do {
+                var request = URLRequest(url: url, timeoutInterval: 30)
+                request.cachePolicy = .reloadIgnoringLocalCacheData
+                request.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard (response as? HTTPURLResponse)?.statusCode == 200,
+                      data.count <= Self.maximumScriptSize,
+                      let text = String(data: data, encoding: .utf8), !text.isEmpty,
+                      Self.sha256Hex(text) == expected else {
+                    RunLog.warning(.source, "远程音源 \(update.id)：下载或校验失败，已保留旧版")
+                    continue
+                }
+                guard let current = sources.firstIndex(where: { $0.id == id }) else { continue }
+                let header = Self.header(of: text)
+                if let name = header["name"], !name.isEmpty { sources[current].name = String(name.prefix(48)) }
+                sources[current].summary = String((header["description"] ?? sources[current].summary).prefix(200))
+                sources[current].version = String((header["version"] ?? update.version).prefix(24))
+                sources[current].author = String((header["author"] ?? sources[current].author).prefix(48))
+                sources[current].homepage = String((header["homepage"] ?? sources[current].homepage).prefix(200))
+                sources[current].script = text
+                sources[current].sourceURL = update.url
+                sources[current].isEnabled = true
+                sources[current].capabilities = nil
+                hashes[id] = expected
+                unload(id)
+                changed += 1
+                RunLog.info(.source, "远程音源已自动更新：\(sources[current].name) \(sources[current].version)")
+            } catch {
+                RunLog.warning(.source, "远程音源 \(update.id)：更新失败（\(RunLog.describe(error))），已保留旧版")
+            }
+        }
+        UserDefaults.standard.set(hashes, forKey: Self.remoteHashKey)
+        if changed > 0 {
+            sources = Self.enabledFirst(sources)
+            save()
+        }
+    }
 
     // MARK: - Import
 
