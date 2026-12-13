@@ -40,6 +40,7 @@ struct NowPlayingView: View {
     let backgroundColorScheme: ColorScheme
 
     @EnvironmentObject private var player: PlayerService
+    @ObservedObject private var backgroundStore = UaenaBackgroundStore.shared
     @EnvironmentObject private var account: AccountStore
     @EnvironmentObject private var settings: SettingsManager
     #if os(macOS)
@@ -198,10 +199,16 @@ struct NowPlayingView: View {
         #endif
     }
 
+    @ViewBuilder
     private var backdrop: some View {
-        NowPlayingFluidBackground(artwork: artworkImage, artworkKey: player.currentTrack?.album.picUrl,
-                                  colors: colors, playing: player.isPlaying)
-            .environment(\.colorScheme, backgroundColorScheme)
+        // 全局自定义背景启用时播放页跟随全局，改完立即刷新。
+        if backgroundStore.globalEnabled, backgroundStore.hasGlobalImage {
+            UaenaBackgroundLayer()
+        } else {
+            NowPlayingFluidBackground(artwork: artworkImage, artworkKey: player.currentTrack?.album.picUrl,
+                                      colors: colors, playing: player.isPlaying)
+                .environment(\.colorScheme, backgroundColorScheme)
+        }
     }
 
     #if os(iOS)

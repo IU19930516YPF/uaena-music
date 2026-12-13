@@ -14,6 +14,7 @@ struct LibraryView: View {
 
     var body: some View {
         libraryPage
+        .background { UaenaBackgroundLayer() }
         .textCase(nil)
         .appTabRootNavigationTitle(String(localized: "音乐库"))
         .panelRefresh(key: "ios-library:\(account.sessionRevision):\(account.libraryRevision):\(SidebarResources.playbackRevision)") { force in

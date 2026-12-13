@@ -190,10 +190,7 @@ struct UaenaXiangshengView: View {
 
     var body: some View {
             ZStack(alignment: .bottom) {
-                LinearGradient(
-                    colors: [.pink.opacity(0.28), .purple.opacity(0.20), .blue.opacity(0.22)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .ignoresSafeArea()
+                UaenaBackgroundLayer()
 
                 ScrollView {
                     LazyVStack(spacing: 12) {
@@ -224,7 +221,6 @@ struct UaenaXiangshengView: View {
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                             .padding(.vertical, 12)
-                    }
                         PlayerClearanceSpacer()
                     }
                     .padding(.horizontal, 16)
@@ -341,10 +337,7 @@ private struct UaenaXiangshengTracksView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            LinearGradient(
-                colors: [.pink.opacity(0.28), .purple.opacity(0.20), .blue.opacity(0.22)],
-                startPoint: .topLeading, endPoint: .bottomTrailing)
-                .ignoresSafeArea()
+            UaenaBackgroundLayer()
 
             ScrollView {
                 LazyVStack(spacing: 10) {

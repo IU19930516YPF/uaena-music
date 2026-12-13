@@ -32,3 +32,5 @@
 - 迷你条+底栏遮挡：相声页去掉嵌套 NavigationStack，各列表页 PlayerClearanceSpacer 在 iPhone 全版本预留迷你条+底栏高度，最后一行可完整滑出点到。
 - 首页无数据时显示品牌红精选大卡占位，不再空白/无内容。
 - 仓库保持公开构建（私密 Actions 分钟已用完），用户确认后再转私密。
+
+- 背景一键全局没变化根因：背景层只垫在根视图，各页实心底（首页 Theme 底、相声粉紫渐变、系统页底）盖住它。推荐/探索/相声/音乐库逐页垫 UaenaBackgroundLayer，播放页全局图启用时跟随全局；参数/图片经 @ObservedObject revision 立即刷新，持久化不变。
