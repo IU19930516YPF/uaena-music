@@ -149,28 +149,36 @@ struct XiangshengFanIcon: View {
     var body: some View {
         Canvas { context, size in
             let w = size.width, h = size.height
-            let lw = max(2.4, w * 0.13)
+            // Thin strokes and few ribs: at tab-bar size thick dense ribs
+            // merge into a solid semicircle (owner screenshot 2026-12-14).
+            let lw = max(1.5, w * 0.065)
             let style = StrokeStyle(lineWidth: lw, lineCap: .round, lineJoin: .round)
-            let pivot = CGPoint(x: w * 0.5, y: h * 0.92)
-            let radius = min(w * 0.50, h * 0.86)
+            let pivot = CGPoint(x: w * 0.5, y: h * 0.90)
+            let radius = min(w * 0.46, h * 0.82)
             // 扇面外弧（上半圆）
             var arc = Path()
             arc.addArc(center: pivot, radius: radius,
                        startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
             context.stroke(arc, with: .foreground, style: style)
-            // 放射扇骨
-            for i in 0...10 {
-                let angle = Double.pi * (1.0 - Double(i) / 10.0)
+            // 内弧：扇面折痕，线条感不填充
+            var inner = Path()
+            inner.addArc(center: pivot, radius: radius * 0.64,
+                         startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+            context.stroke(inner, with: .foreground,
+                           style: StrokeStyle(lineWidth: lw * 0.8, lineCap: .round))
+            // 放射扇骨：5 根，间距宽、根根可辨
+            for i in 0...4 {
+                let angle = Double.pi * (1.0 - Double(i) / 4.0)
                 let end = CGPoint(x: pivot.x + radius * cos(angle),
                                   y: pivot.y - radius * sin(angle))
                 var rib = Path()
                 rib.move(to: pivot)
                 rib.addLine(to: end)
                 context.stroke(rib, with: .foreground,
-                               style: StrokeStyle(lineWidth: lw * 0.9, lineCap: .round))
+                               style: StrokeStyle(lineWidth: lw * 0.85, lineCap: .round))
             }
-            // 扇柄圆点
-            let dot = radius * 0.20
+            // 扇柄圆点（小）
+            let dot = radius * 0.16
             context.fill(Path(ellipseIn: CGRect(x: pivot.x - dot / 2, y: pivot.y - dot / 2,
                                                 width: dot, height: dot)),
                          with: .foreground)
@@ -185,7 +193,7 @@ extension XiangshengFanIcon {
     @MainActor static let tabBarImage: UIImage = {
         let renderer = ImageRenderer(
             content: XiangshengFanIcon().foregroundStyle(Color.black)
-                .frame(width: 34, height: 34))
+                .frame(width: 30, height: 30))
         renderer.scale = 3
         return (renderer.uiImage ?? UIImage()).withRenderingMode(.alwaysTemplate)
     }()

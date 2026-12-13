@@ -191,7 +191,7 @@ struct UaenaXiangshengView: View {
                             Text(statusText)
                                 .font(.system(size: 16))
                                 .foregroundStyle(.secondary)
-                                .padding(.top, 60)
+                                .padding(.top, 24)
                         }
                         HStack(spacing: 8) {
                             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -231,12 +231,13 @@ struct UaenaXiangshengView: View {
                         PlayerClearanceSpacer()
                     }
                     .padding(.horizontal, 16)
-                    .padding(.top, 20)
                     .padding(.bottom, 8)
                     .frame(maxWidth: .infinity)
-                    .appTabRootTitleLift(pageTopPadding: 20)
+                    // Same lift as the other tab roots; no extra top padding
+                    // and no clipping, which cut the title and left a big
+                    // blank band under the status bar (2026-12-14 screenshot).
+                    .appTabRootTitleLift()
                 }
-                .clipped()
 
             }
             .appTabRootNavigationTitle("郭德纲于谦相声")

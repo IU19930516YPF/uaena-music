@@ -46,9 +46,18 @@ private struct AboutUpdateRows: View {
     #endif
 
     var body: some View {
+        #if os(iOS)
+        // Forced update: checked automatically, cannot be turned off.
+        LabeledContent {
+            Text("强制更新").foregroundStyle(.secondary)
+        } label: {
+            Label("启动时自动检查更新", systemImage: "clock.arrow.circlepath")
+        }
+        #else
         Toggle(isOn: $settings.autoCheckUpdates) {
             Label("启动时自动检查更新", systemImage: "clock.arrow.circlepath")
         }
+        #endif
         Button {
             #if os(iOS)
             IOSUpdater.shared.check(interactive: true)

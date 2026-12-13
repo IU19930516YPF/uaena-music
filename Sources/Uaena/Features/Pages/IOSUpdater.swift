@@ -27,14 +27,28 @@ final class IOSUpdater: NSObject, ObservableObject {
 
     @Published var phase: Phase = .idle
     @Published var showSheet = false
-    static let dismissedKey = "update.dismissedVersion"
+    /// Last release found, kept so a failed download can retry in place.
+    private(set) var lastRelease: ReleaseChecker.Release?
+    private var lastCheckAt: Date?
 
-    /// 「稍后」: hide now and don't auto-prompt for this version again.
-    func dismissAvailable() {
-        if case .available(let release) = phase {
-            UserDefaults.standard.set(release.version, forKey: Self.dismissedKey)
+    /// Forced update: there is no "later". The sheet cannot be swiped away
+    /// while an update is available or downloading; the only exits are
+    /// updating, or — after a failure — closing until the next automatic
+    /// re-check (launch / foreground / hourly) prompts again.
+    var isDismissLocked: Bool {
+        switch phase {
+        case .available, .downloading: return true
+        default: return false
         }
-        showSheet = false
+    }
+
+    /// Automatic re-check when due (foreground return, hourly loop).
+    /// Throttled so quick app switches don't hammer the release API, and
+    /// never interrupts a download already in flight.
+    func checkIfDue(minInterval: TimeInterval = 30 * 60) {
+        if case .downloading = phase { return }
+        if let lastCheckAt, Date().timeIntervalSince(lastCheckAt) < minInterval { return }
+        check(interactive: false)
     }
 
     private var downloadTask: URLSessionDownloadTask?
@@ -47,19 +61,18 @@ final class IOSUpdater: NSObject, ObservableObject {
     func check(interactive: Bool) {
         // Keep a network update sheet from stealing input during transition UI tests.
         if !interactive && ProcessInfo.processInfo.environment["UAENA_PLAYER_TRANSITION_DIAGNOSTICS"] == "1" { return }
+        lastCheckAt = Date()
         phase = .checking
         if interactive { showSheet = true }
         Task {
             do {
                 let latest = try await ReleaseChecker.latest()
                 if ReleaseChecker.isNewer(latest) {
-                    RunLog.info(.update, "\(interactive ? "手动" : "自动")检查更新：发现新版本 \(latest.version)")
+                    RunLog.info(.update, "\(interactive ? "手动" : "自动")检查更新：发现新版本 \(latest.version)（强制更新）")
+                    lastRelease = latest
                     phase = .available(latest)
-                    // A version the user put off stays quiet until they check
-                    // manually; a newer one prompts again.
-                    if interactive || UserDefaults.standard.string(forKey: Self.dismissedKey) != latest.version {
-                        showSheet = true
-                    }
+                    // Forced update: always prompt, no "later" memory.
+                    showSheet = true
                 } else {
                     RunLog.info(.update, "\(interactive ? "手动" : "自动")检查更新：已是最新版本 \(ReleaseChecker.currentVersion)")
                     phase = .upToDate
@@ -67,7 +80,14 @@ final class IOSUpdater: NSObject, ObservableObject {
                 }
             } catch {
                 RunLog.warning(.update, "检查更新失败：\(RunLog.describe(error))")
-                phase = .failed(error.localizedDescription)
+                // Automatic checks fail silently; only a manual check or a
+                // failed download surfaces the error with a retry.
+                if interactive {
+                    phase = .failed(error.localizedDescription)
+                } else {
+                    phase = .idle
+                    showSheet = false
+                }
             }
         }
     }
@@ -243,7 +263,7 @@ struct IOSUpdaterSheet: View {
                     }
                     .frame(maxHeight: 180)
                 }
-                Text("点「立即更新」下载 IPA 后导入你的签名工具安装；装了 TrollStore（巨魔）可自动安装")
+                Text("这是强制更新，更新后才能继续使用。点「立即更新」下载 IPA 后导入你的签名工具签名安装；装了 TrollStore（巨魔）可自动安装")
                     .font(Theme.Typography.caption).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                 primaryButton("立即更新") { updater.download(release) }
@@ -251,7 +271,6 @@ struct IOSUpdaterSheet: View {
                     .buttonStyle(.plain)
                     .font(Theme.Typography.body.weight(.medium))
                     .foregroundStyle(Theme.accent)
-                laterButton
 
             case .downloading(let progress):
                 ProgressRing(progress: progress)
@@ -278,9 +297,19 @@ struct IOSUpdaterSheet: View {
             case .failed(let message):
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 40)).foregroundStyle(.orange)
+                Text("更新失败").font(Theme.Typography.cardTitle)
                 Text(message).font(Theme.Typography.secondary)
                     .multilineTextAlignment(.center).foregroundStyle(.secondary)
-                doneButton
+                Text("检查网络后重试；暂时关闭后，下次打开 App 会再次提醒更新。")
+                    .font(Theme.Typography.caption).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                if let release = updater.lastRelease {
+                    primaryButton("重试更新") { updater.download(release) }
+                } else {
+                    primaryButton("重新检查") { updater.check(interactive: true) }
+                }
+                Button("暂时关闭") { dismiss() }
+                    .buttonStyle(.plain).font(Theme.Typography.secondary).foregroundStyle(.secondary)
 
             case .idle:
                 EmptyView()
@@ -289,6 +318,8 @@ struct IOSUpdaterSheet: View {
         .padding(Theme.Spacing.largeSection)
         .frame(maxWidth: .infinity)
         .presentationDetents([.medium, .large])
+        // Forced update: no swipe-away while available/downloading.
+        .interactiveDismissDisabled(updater.isDismissLocked)
     }
 
     private func primaryButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
@@ -299,14 +330,6 @@ struct IOSUpdaterSheet: View {
                 .background(Theme.accentGradient, in: Capsule())
         }
         .buttonStyle(.pressable)
-    }
-
-    private var laterButton: some View {
-        Button("稍后") {
-            IOSUpdater.shared.dismissAvailable()
-            dismiss()
-        }
-        .buttonStyle(.plain).font(Theme.Typography.secondary).foregroundStyle(.secondary)
     }
 
     private var doneButton: some View {

@@ -842,6 +842,7 @@ public struct IOSMainWindow: View {
     @State private var chromeMerged = false
     @State private var chromeMergeGeneration = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var showLogin = false
     @State private var homePath: [Destination] = []
@@ -899,15 +900,25 @@ public struct IOSMainWindow: View {
             .task {
                 await DownloadManager.shared.start()
                 await account.bootstrap()
-                if settings.autoCheckUpdates {
-                    IOSUpdater.shared.check(interactive: false)
-                }
+                // Forced update: always check on launch, no opt-out setting.
+                IOSUpdater.shared.check(interactive: false)
             }
             .task(id: needsSharedArtwork) {
                 artworkStore.setArtworkNeeded(needsSharedArtwork)
             }
             .sheet(isPresented: $updater.showSheet) {
                 IOSUpdaterSheet()
+            }
+            .onChange(of: scenePhase) { phase in
+                // Back to foreground: re-check (throttled inside).
+                if phase == .active { IOSUpdater.shared.checkIfDue() }
+            }
+            .task {
+                // Hourly re-check while the app stays open.
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(3600))
+                    IOSUpdater.shared.checkIfDue(minInterval: 55 * 60)
+                }
             }
             .loginSheet(isPresented: $showLogin)
             .modifier(PlayerChromeTopOverlay(toasts: toasts))
