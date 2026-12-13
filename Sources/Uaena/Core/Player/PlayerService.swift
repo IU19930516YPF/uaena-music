@@ -190,8 +190,10 @@ final class PlayerService: ObservableObject {
     }
 
     private func applyPitchSpeed() {
-        engine.applyUserPitchSpeed(rate: Float(playbackSpeed),
-                                   pitchSemitones: Float(pitchSemitones))
+        // 闪退守卫安全模式/远程关：强制原调原速，点播不走 TimePitch 改动。
+        let allowed = PlaybackGuard.pitchSpeedAllowed
+        engine.applyUserPitchSpeed(rate: allowed ? Float(playbackSpeed) : 1,
+                                   pitchSemitones: allowed ? Float(pitchSemitones) : 0)
         updateLyricsCursor(at: livePlaybackTime)
         NowPlayingManager.shared.updateElapsed(livePlaybackTime, rate: Double(engine.rate))
     }
@@ -793,6 +795,7 @@ final class PlayerService: ObservableObject {
     }
 
     func pause() {
+        PlaybackGuard.clearPending()
         if isPlaying { RunLog.info(.playback, "暂停 \(currentTrack?.id ?? 0) at=\(Int(progress))") }
         fmLoadID = nil
         cancelQishuiFeedLoad()
@@ -1639,6 +1642,7 @@ final class PlayerService: ObservableObject {
 
     private func startPlaying(_ track: Track,
                               localLease: OfflinePlaybackLease? = nil, resumeAt: TimeInterval = 0) {
+        PlaybackGuard.beginPlay("\(track.id) platform=\(track.provider.rawValue)")
         PlaybackDiagnostics.note("play \(PlaybackDiagnostics.name(track)) platform=\(track.provider.rawValue) "
             + "auto=\(pendingAutoAdvance) resumeAt=\(Int(resumeAt)) local=\(localLease != nil)")
         fmLoadID = nil
@@ -1686,7 +1690,9 @@ final class PlayerService: ObservableObject {
             consecutiveFailures = 0
         }
 
+        PlaybackGuard.checkpoint("写锁屏信息 \(track.id)")
         NowPlayingManager.shared.updateMetadata(for: track, duration: track.duration)
+        PlaybackGuard.checkpoint("解析音源 \(track.id)")
         persistState()
 
         trackResolution?.task.cancel()
@@ -1953,6 +1959,7 @@ final class PlayerService: ObservableObject {
         generation: Int,
         resumeAt: TimeInterval = 0
     ) async -> ResolvedURLLoadResult {
+        PlaybackGuard.checkpoint("引擎加载 \(track.id)")
         // Skip a CDN host that just failed to connect (see NeteaseCDNHost).
         let remote = url.isFileURL ? url : NeteaseCDNHost.preferred(for: url)
 
@@ -2117,6 +2124,7 @@ final class PlayerService: ObservableObject {
             if self.isPlaying, self.engine.state != .idle {
                 PlaybackDiagnostics.note("engine \(self.engine.state) at=\(Int(self.livePlaybackTime)) app=\(Self.appStateName)")
             }
+            if self.engine.state == .playing { PlaybackGuard.confirmPlaying() }
             self.isBuffering = self.engine.state == .loading
             self.updateLyricsCursor(at: self.livePlaybackTime)
             NowPlayingManager.shared.updateElapsed(self.livePlaybackTime, rate: Double(self.engine.rate))

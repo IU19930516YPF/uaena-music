@@ -118,6 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         Self.shared = self
         RunLog.recordLaunch()
+        PlaybackGuard.checkAtLaunch()
         PerformanceMonitor.shared.start()
         _ = ThermalGovernor.shared
         LogUploader.shared.start()

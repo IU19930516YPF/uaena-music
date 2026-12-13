@@ -55,6 +55,22 @@ public enum RunLog {
     // MARK: - Writing
 
     static func info(_ category: Category, _ message: String) { write(.info, category, message) }
+
+    /// 同步落盘面包屑：闪退前最后一步也要留在磁盘上（普通日志走异步
+    /// 队列，进程崩掉会丢）。只用于点播关键步，频率低。
+    static func breadcrumb(_ category: Category, _ message: String) {
+        log.warning("[\(category.rawValue, privacy: .public)] \(message, privacy: .public)")
+        let line = "\(formatter.string(from: Date())) [\(category.rawValue)][面包屑] "
+            + message.replacingOccurrences(of: "\n", with: " ⏎ ") + "\n"
+        queue.sync {
+            append(line)
+            if let handle = try? FileHandle(forWritingTo: fileURL) {
+                handle.seekToEndOfFile()
+                try? handle.synchronize()
+                try? handle.close()
+            }
+        }
+    }
     static func warning(_ category: Category, _ message: String) { write(.warning, category, message) }
     static func error(_ category: Category, _ message: String) { write(.error, category, message) }
 

@@ -24,7 +24,9 @@
   },
   "features": {
     "fluidBackground": true,
-    "spectrum": true
+    "spectrum": true,
+    "pitchSpeed": true,
+    "lockScreenLyrics": true
   },
   "logUpload": {
     "enabled": true

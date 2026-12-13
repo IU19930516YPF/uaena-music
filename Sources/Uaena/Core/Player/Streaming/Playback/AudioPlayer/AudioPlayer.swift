@@ -31,7 +31,7 @@ open class AudioPlayer {
     /// result in the audio being exhausted before it could fetch new data.
     public var rate: Float {
         get { rateNode.rate }
-        set { rateNode.rate = newValue }
+        set { rateNode.rate = min(2, max(0.5, newValue.isFinite ? newValue : 1)) }
     }
 
     /// Pitch shift in cents (100 cents = 1 semitone), independent of rate.

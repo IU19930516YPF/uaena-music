@@ -15,6 +15,7 @@ final class DownloadAppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         RunLog.recordLaunch()
+        PlaybackGuard.checkAtLaunch()
         PerformanceMonitor.shared.start()
         _ = ThermalGovernor.shared
         LogUploader.shared.start()

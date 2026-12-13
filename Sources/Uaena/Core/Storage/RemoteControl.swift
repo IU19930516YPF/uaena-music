@@ -29,6 +29,8 @@ public final class RemoteControl {
         struct Features: Decodable {
             var fluidBackground: Bool?
             var spectrum: Bool?
+            var pitchSpeed: Bool?
+            var lockScreenLyrics: Bool?
         }
         struct LogUpload: Decodable {
             var enabled: Bool?
@@ -98,6 +100,12 @@ public final class RemoteControl {
         }
         if let spectrum = config.features?.spectrum {
             ThermalGovernor.shared.spectrumEnabled = spectrum
+        }
+        if let pitch = config.features?.pitchSpeed {
+            PlaybackGuard.remotePitchSpeedEnabled = pitch
+        }
+        if let lyric = config.features?.lockScreenLyrics {
+            PlaybackGuard.remoteLockScreenLyricsEnabled = lyric
         }
         LogUploader.shared.remoteEnabled = config.logUpload?.enabled
     }

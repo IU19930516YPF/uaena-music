@@ -1,7 +1,7 @@
 # Codemagic parallel build for Uaena Music iOS IPA (unsigned).
 # Owner approved 2026-12-14 as a second channel while GitHub macOS
 # runners queue. Same build as .github/workflows/ios-ipa.yml:
-# unsigned Release build, VERSION 0.6.14 / BUILD 116.
+# unsigned Release build, VERSION 0.6.15 / BUILD 117.
 # Free tier, no signing identities, no publishing from here —
 # the IPA artifact is taken back and published as GitHub Release v0.6.13.
 workflows:
@@ -12,8 +12,8 @@ workflows:
     environment:
       xcode: latest
       vars:
-        VERSION: "0.6.14"
-        BUILD_NUMBER: "116"
+        VERSION: "0.6.15"
+        BUILD_NUMBER: "117"
     triggering:
       events:
         - push

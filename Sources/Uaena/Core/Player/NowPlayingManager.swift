@@ -143,14 +143,14 @@ final class NowPlayingManager {
             .removeDuplicates()
             .sink { [weak self, weak player] index in
                 self?.refreshLockScreenLyric(activeIndex: index, lyrics: player?.lyrics,
-                                             enabled: SettingsManager.shared.lockScreenLyrics)
+                                             enabled: SettingsManager.shared.lockScreenLyrics && PlaybackGuard.lockScreenLyricsAllowed)
             }
             .store(in: &playbackStateCancellables)
         player.$lyrics
             .sink { [weak self, weak player] lyrics in
                 self?.refreshLockScreenLyric(activeIndex: player?.lyricsCursor.activeIndex,
                                              lyrics: lyrics,
-                                             enabled: SettingsManager.shared.lockScreenLyrics)
+                                             enabled: SettingsManager.shared.lockScreenLyrics && PlaybackGuard.lockScreenLyricsAllowed)
             }
             .store(in: &playbackStateCancellables)
         SettingsManager.shared.$lockScreenLyrics
@@ -222,7 +222,7 @@ final class NowPlayingManager {
         // drop the lyric line currently on the lock screen.
         refreshLockScreenLyric(activeIndex: player?.lyricsCursor.activeIndex,
                                lyrics: player?.lyrics,
-                               enabled: SettingsManager.shared.lockScreenLyrics)
+                               enabled: SettingsManager.shared.lockScreenLyrics && PlaybackGuard.lockScreenLyricsAllowed)
 
         artworkTask?.cancel()
         // 1024px: the lock screen's tap-to-fullscreen artwork presentation
