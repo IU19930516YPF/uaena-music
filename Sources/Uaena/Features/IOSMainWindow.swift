@@ -1131,7 +1131,7 @@ public struct IOSMainWindow: View {
                 Label {
                     Text("相声")
                 } icon: {
-                    Image(uiImage: XiangshengFanIcon.tabBarImage)
+                    Image(uiImage: XiangshengDeIcon.tabBarImage)
                 }
             }
             Tab(value: .library) {

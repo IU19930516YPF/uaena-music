@@ -251,9 +251,9 @@ struct UaenaXiangshengView: View {
 
     private func albumRow(_ album: UaenaXiangshengAlbum) -> some View {
         HStack(spacing: 14) {
-            AsyncImage(url: album.cover.map { URL(string: UaenaXimalayaAPI.https($0)) } ?? nil) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
+            // CachedAsyncImage, not AsyncImage: the latter re-downloads and
+            // re-decodes covers on every scroll pass (heat/lag, 2026-12-14).
+            CachedAsyncImage(url: album.cover.map { URL(string: UaenaXimalayaAPI.https($0)) } ?? nil, animated: false) {
                 Color.white.opacity(0.25)
                     .overlay {
                         Image(systemName: "mic.fill")

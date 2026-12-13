@@ -1,4 +1,5 @@
 import Combine
+import CoreImage
 import Foundation
 import SwiftUI
 #if os(iOS)
@@ -82,6 +83,13 @@ final class UaenaBackgroundStore: ObservableObject {
     private let defaults: UserDefaults
     private var paramsByKey: [String: UaenaBackgroundParams] = [:]
     private var imageCache: [String: PlatformImage] = [:]
+    /// Pre-blurred backdrop variants, keyed "key|blurBucket". The backdrop
+    /// used to blur + material-blend full-screen on every frame of every
+    /// scroll (2026-12-14 owner heat/scroll-lag report: CPU 126%, 2.75W);
+    /// now the blur is baked once at reduced resolution and scrolling only
+    /// composites a static image.
+    private var blurredCache: [String: PlatformImage] = [:]
+    private static let ciContext = CIContext(options: [.useSoftwareRenderer: false])
 
     private static let paramsPrefix = "uaena.bgParams."
     private static let enabledKey = "uaena.bgEnabled"
@@ -177,6 +185,55 @@ final class UaenaBackgroundStore: ObservableObject {
         return loadImage(for: Self.globalKey)
     }
 
+    /// Backdrop image with blur + desaturation baked in, cached per blur
+    /// bucket (0.05 steps). Falls back to the raw image if CI fails.
+    func resolvedBlurredImage(for key: String, blur: Double) -> PlatformImage? {
+        guard let raw = resolvedImage(for: key) else { return nil }
+        let bucket = Int((min(max(blur, 0), 1) * 20).rounded())
+        let cacheKey = "\(key)|\(bucket)"
+        if let cached = blurredCache[cacheKey] { return cached }
+        guard let baked = Self.bakeBackdrop(raw, blur: Double(bucket) / 20) else { return raw }
+        if blurredCache.count > 12 { blurredCache.removeAll() }
+        blurredCache[cacheKey] = baked
+        return baked
+    }
+
+    private static func bakeBackdrop(_ image: PlatformImage, blur: Double) -> PlatformImage? {
+        #if os(iOS)
+        guard let cg = image.cgImage else { return nil }
+        #else
+        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        #endif
+        // Backdrop detail is blurred away anyway; bake at <=720px long side
+        // so the GPU only ever samples a small texture.
+        let longSide = CGFloat(max(cg.width, cg.height))
+        let scale = min(1, 720 / longSide)
+        var ci = CIImage(cgImage: cg)
+        if scale < 1 {
+            ci = ci.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        }
+        if let controls = CIFilter(name: "CIColorControls") {
+            controls.setValue(ci, forKey: kCIInputImageKey)
+            controls.setValue(0.82, forKey: kCIInputSaturationKey)
+            ci = controls.outputImage ?? ci
+        }
+        if blur > 0.01, let gaussian = CIFilter(name: "CIGaussianBlur") {
+            // Clamp edges so the blur does not fade to transparent borders.
+            let clamped = ci.clampedToExtent()
+            gaussian.setValue(clamped, forKey: kCIInputImageKey)
+            gaussian.setValue(blur * 18, forKey: kCIInputRadiusKey)
+            if let out = gaussian.outputImage {
+                ci = out.cropped(to: ci.extent)
+            }
+        }
+        guard let outCG = ciContext.createCGImage(ci, from: ci.extent) else { return nil }
+        #if os(iOS)
+        return UIImage(cgImage: outCG)
+        #else
+        return NSImage(cgImage: outCG, size: NSSize(width: outCG.width, height: outCG.height))
+        #endif
+    }
+
     private func loadImage(for key: String) -> PlatformImage? {
         if let cached = imageCache[key] { return cached }
         let image = PlatformImage(contentsOfFile: Self.fileURL(for: key).path)
@@ -197,6 +254,7 @@ final class UaenaBackgroundStore: ObservableObject {
             return nil
         }
         imageCache.removeValue(forKey: key)
+        blurredCache = blurredCache.filter { !$0.key.hasPrefix("\(key)|") }
         if key == Self.globalKey { setGlobalEnabled(true) }
         let picked = UaenaBackgroundParams.picked(
             glassTransparency: resolvedParams(for: key).glassTransparency)
@@ -207,6 +265,7 @@ final class UaenaBackgroundStore: ObservableObject {
     func removeImage(for key: String) {
         try? FileManager.default.removeItem(at: Self.fileURL(for: key))
         imageCache.removeValue(forKey: key)
+        blurredCache = blurredCache.filter { !$0.key.hasPrefix("\(key)|") }
         notify(key)
     }
 
@@ -264,6 +323,7 @@ final class UaenaBackgroundStore: ObservableObject {
                 return false
             }
             imageCache.removeValue(forKey: Self.globalKey)
+            blurredCache = blurredCache.filter { !$0.key.hasPrefix("\(Self.globalKey)|") }
         }
         setGlobalEnabled(hasGlobalImage)
         // 全局参数先落盘，再清逐页差异（清差异不能误删刚写的全局参数）。
@@ -291,6 +351,7 @@ final class UaenaBackgroundStore: ObservableObject {
             }
         }
         imageCache = imageCache.filter { $0.key == Self.globalKey }
+        blurredCache = blurredCache.filter { $0.key.hasPrefix("\(Self.globalKey)|") }
     }
 
     /// 恢复默认（逐页）：只清本页图与参数，改为跟随全局，

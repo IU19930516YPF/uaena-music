@@ -111,8 +111,8 @@ struct LibraryStackIcon: View {
 enum NavigationSymbol {
     /// Marker name for the custom 音乐库 glyph; `NavigationIcon` draws it.
     static let library = "uaena.library.stack"
-    /// Marker name for the custom 相声折扇 glyph; `NavigationIcon` draws it.
-    static let xiangsheng = "uaena.xiangsheng.fan"
+    /// Marker name for the custom 相声「德」字圆徽 glyph; `NavigationIcon` draws it.
+    static let xiangsheng = "uaena.xiangsheng.de"
     /// 我的下载, filled like the other sidebar symbols.
     static let downloads = "arrow.down.circle.fill"
 }
@@ -125,7 +125,7 @@ struct NavigationIcon: View {
         if name == NavigationSymbol.library {
             LibraryStackIcon()
         } else if name == NavigationSymbol.xiangsheng {
-            XiangshengFanIcon()
+            XiangshengDeIcon()
         } else {
             Image(systemName: name).resizable().scaledToFit()
         }
@@ -143,57 +143,38 @@ extension LibraryStackIcon {
 }
 #endif
 
-/// 相声折扇图标（自绘线条，替代话筒）：半圆扇面+放射扇骨+扇柄圆点，
-/// 与底栏其他线条图标同风格；选中态由外层 tint 成红色。
-struct XiangshengFanIcon: View {
+/// 相声「德」字圆徽图标（机主 2026-12-14 指定 logo 样式，矢量绘制）：
+/// 双圈圆徽 + 衬线粗体「德」字，模板着色——选中红、未选中黑，
+/// 与底栏其他图标同视觉大小。替代此前的折扇（与另外三个风格不一致）。
+struct XiangshengDeIcon: View {
     var body: some View {
-        Canvas { context, size in
-            let w = size.width, h = size.height
-            // Thin strokes and few ribs: at tab-bar size thick dense ribs
-            // merge into a solid semicircle (owner screenshot 2026-12-14).
-            let lw = max(1.6, w * 0.072)
-            let style = StrokeStyle(lineWidth: lw, lineCap: .round, lineJoin: .round)
-            let pivot = CGPoint(x: w * 0.5, y: h * 0.96)
-            let radius = min(w * 0.50, h * 0.94)
-            // 扇面外弧（上半圆）
-            var arc = Path()
-            arc.addArc(center: pivot, radius: radius,
-                       startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
-            context.stroke(arc, with: .foreground, style: style)
-            // 内弧：扇面折痕，线条感不填充
-            var inner = Path()
-            inner.addArc(center: pivot, radius: radius * 0.64,
-                         startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
-            context.stroke(inner, with: .foreground,
-                           style: StrokeStyle(lineWidth: lw * 0.8, lineCap: .round))
-            // 放射扇骨：5 根，间距宽、根根可辨
-            for i in 0...4 {
-                let angle = Double.pi * (1.0 - Double(i) / 4.0)
-                let end = CGPoint(x: pivot.x + radius * cos(angle),
-                                  y: pivot.y - radius * sin(angle))
-                var rib = Path()
-                rib.move(to: pivot)
-                rib.addLine(to: end)
-                context.stroke(rib, with: .foreground,
-                               style: StrokeStyle(lineWidth: lw * 0.85, lineCap: .round))
+        GeometryReader { geo in
+            let side = min(geo.size.width, geo.size.height)
+            ZStack {
+                Circle()
+                    .stroke(lineWidth: side * 0.075)
+                Circle()
+                    .stroke(lineWidth: side * 0.035)
+                    .padding(side * 0.085)
+                Text("德")
+                    .font(.system(size: side * 0.58, weight: .black, design: .serif))
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
             }
-            // 扇柄圆点（小）
-            let dot = radius * 0.16
-            context.fill(Path(ellipseIn: CGRect(x: pivot.x - dot / 2, y: pivot.y - dot / 2,
-                                                width: dot, height: dot)),
-                         with: .foreground)
+            .frame(width: side, height: side)
+            .position(x: geo.size.width / 2, y: geo.size.height / 2)
         }
         .accessibilityHidden(true)
     }
 }
 
 #if os(iOS)
-extension XiangshengFanIcon {
+extension XiangshengDeIcon {
     /// Template bitmap for system tab bars, which only accept images.
     @MainActor static let tabBarImage: UIImage = {
         let renderer = ImageRenderer(
-            content: XiangshengFanIcon().foregroundStyle(Color.black)
-                .frame(width: 34, height: 34))
+            content: XiangshengDeIcon().foregroundStyle(Color.black)
+                .frame(width: 27, height: 27))
         renderer.scale = 3
         return (renderer.uiImage ?? UIImage()).withRenderingMode(.alwaysTemplate)
     }()

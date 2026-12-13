@@ -63,12 +63,12 @@ public final class ThermalGovernor: ObservableObject {
 
     /// 流动背景目标帧率；临界时 0 = 暂停动画只留静态帧。
     var fluidFrameRate: Int {
-        fluidBackgroundEnabled ? remoteValue(remoteFluidFrameRates, [30, 24, 15, 0]) : 0
+        fluidBackgroundEnabled ? remoteValue(remoteFluidFrameRates, [24, 18, 12, 0]) : 0
     }
 
     /// 歌词时钟间隔（毫秒）。
     var lyricClockMilliseconds: Int {
-        remoteValue(remoteLyricClockMilliseconds, [33, 50, 100, 200])
+        remoteValue(remoteLyricClockMilliseconds, [50, 66, 100, 200])
     }
 
     /// 严重以上跳过 AutoMix 智能分析（BeatNet），走普通交叉淡化。
@@ -86,6 +86,6 @@ public final class ThermalGovernor: ObservableObject {
 
     private func applySpectrumGate() {
         // FFT 跳算步长：正常每跳都算，偏热隔一跳，严重隔三跳，临界暂停。
-        AudioSpectrum.fftStride = spectrumEnabled ? remoteValue(remoteFFTStrides, [1, 2, 4, Int.max]) : Int.max
+        AudioSpectrum.fftStride = spectrumEnabled ? remoteValue(remoteFFTStrides, [2, 3, 6, Int.max]) : Int.max
     }
 }

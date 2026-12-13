@@ -42,22 +42,22 @@ struct UaenaBackgroundLayer: View {
         let params = store.resolvedParams(for: pageKey)
         return ZStack {
             backdropGradient
-            if let image = store.resolvedImage(for: pageKey) {
+            if let image = store.resolvedBlurredImage(for: pageKey, blur: params.blur) {
+                // Blur + desaturation are baked into the cached image
+                // (UaenaBackgroundStore); a live .blur + full-screen material
+                // here re-blended the whole screen every scroll frame and
+                // heated the phone (2026-12-14 owner report).
                 Image(platformImage: image)
                     .resizable()
                     .scaledToFill()
                     .frame(width: size.width, height: size.height)
                     .clipped()
-                    // 放大一圈再模糊，避免模糊边缘露出渐变边。
-                    .scaleEffect(1 + params.blur * 0.08)
-                    .saturation(0.82)
-                    .blur(radius: params.blur * 24)
                     .opacity(params.opacity)
-                // 材质遮罩随模糊强度叠加，压住图片细节保文字可读。
-                // 基线遮罩：照片再实也压一层柔光，文字不贴脸；滑杆在其上叠加。
+                // 柔光遮罩随模糊强度叠加，压住图片细节保文字可读。
+                // 纯色面代替材质：视觉接近，零 backdrop 采样。
                 Rectangle()
-                    .fill(.ultraThinMaterial)
-                    .opacity(0.24 + params.blur * 0.34)
+                    .fill(colorScheme == .dark ? Color.black : Color.white)
+                    .opacity(0.10 + params.blur * 0.22)
                 (colorScheme == .dark ? Color.black : Color.white)
                     .opacity(0.07)
                 // 暗化滑杆：浅色压白、深色压黑。
@@ -137,10 +137,14 @@ struct UaenaGlassModifier<S: Shape>: ViewModifier {
             content
                 .background {
                     ZStack {
-                        // 材质层：96% 透明时只剩约 18% 强度，背景图
-                        // 基本原样透出；透明度调低才逐渐磨砂。
-                        shape.fill(.ultraThinMaterial)
-                            .opacity(1 - t * 0.92)
+                        // 材质层：高透明（≥95%，默认 98%）时整层跳过——
+                        // 每张卡一次 backdrop 模糊是滚动卡顿/发热主因，
+                        // 此时材质只剩个位数强度，肉眼无差。透明度调低
+                        // 才逐渐磨砂。
+                        if t < 0.95 {
+                            shape.fill(.ultraThinMaterial)
+                                .opacity(1 - t * 0.92)
+                        }
                         // tint 面：给玻璃一点体感，不糊成实心卡。
                         shape.fill((dark ? Color.black : Color.white)
                             .opacity((1 - t) * 0.20 + 0.02))
