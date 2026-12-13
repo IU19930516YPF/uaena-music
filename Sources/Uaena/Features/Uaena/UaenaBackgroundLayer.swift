@@ -28,6 +28,17 @@ struct UaenaBackgroundLayer: View {
     }
 
     private var layer: some View {
+        // Exact container frame: a scaledToFill photo's ideal size must never
+        // widen a ZStack sibling (that made whole pages zoom/overflow
+        // horizontally on 相声/音效 pages).
+        GeometryReader { proxy in
+            layerContent(size: proxy.size)
+                .frame(width: proxy.size.width, height: proxy.size.height)
+                .clipped()
+        }
+    }
+
+    private func layerContent(size: CGSize) -> some View {
         let params = store.resolvedParams(for: pageKey)
         return ZStack {
             backdropGradient
@@ -35,6 +46,8 @@ struct UaenaBackgroundLayer: View {
                 Image(platformImage: image)
                     .resizable()
                     .scaledToFill()
+                    .frame(width: size.width, height: size.height)
+                    .clipped()
                     // 放大一圈再模糊，避免模糊边缘露出渐变边。
                     .scaleEffect(1 + params.blur * 0.08)
                     .saturation(0.82)

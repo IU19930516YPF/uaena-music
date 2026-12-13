@@ -128,9 +128,13 @@ struct UaenaEqualizerView: View {
                         .buttonStyle(.bordered)
                     }
                     .padding(16)
+                    .containerRelativeFrame(.horizontal)
                 }
+                .clipped()
             }
             .navigationTitle("音效均衡")
+            .navigationBarTitleDisplayMode(.inline)
+            .compatHiddenToolbarBackground()
             .onChange(of: settings) { newValue in newValue.save() }
     }
 

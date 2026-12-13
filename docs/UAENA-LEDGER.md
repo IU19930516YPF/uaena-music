@@ -68,3 +68,7 @@
 - 音源按安禾监测页审计建议：HYWmusic 公益版升级 v1.3.0（anhe-player.loc.cc/sources/34b1ef10ee.js，23675 字节，sha256 ddff15ce12d98f593cb3681e234fff486a3046738f2f2b405aec467337f47cfb）；helloworld 升级 v260925（650f22588d.js，21421 字节，sha256 32ff5f7b44c1d7d038cb548cb6fac0349befb538bdae26fb658684115e823427）；新增栖弦 Dev1.1.2（45d10645f1.js，91949 字节，sha256 42c54cfcee9519e5057bb08b9d56855b977d343f29c6867b1421c516e4922004）。入仓前复核版本/大小/哈希与审计一致，明文可读、无收 Cookie/密码（token 为解析服务器令牌），歌曲信息发第三方解析服务器属 LX 固有模式，栖弦含裸 IP 明文 HTTP 与现有源同风险等级。
 - 豆包定制（聚合套娃重复）、星尘（栖弦换皮）、fish 全混淆版不加。
 - 预置 19→20 源；CustomSourceStore 每启动补齐且包内脚本变化时自动替换已装旧版并启用，零操作。五插件预置不变。
+- 0.6.6 追加真机反馈：相声/音效页放大横溢根因是 UaenaBackgroundLayer 背景图 scaledToFill 的 ideal 尺寸撑大 ZStack 兄弟层，整页被撑宽可横滚；背景层改 GeometryReader 精确容器帧+图片定帧裁切，一处修全部用背景层的页面（相声/音效/K歌/识曲/背景/开屏/FM/详情/播放页），相声与音效滚动内容再加 containerRelativeFrame(.horizontal) 贴合屏宽。
+- 相声顶部透明：改 appTabRootNavigationTitle+AppTabRootTitleHeader 与其他 tab 一致，导航栏背景隐藏跟随全局图；曲目页 inline 标题+透明栏。音效/K歌/识曲/开屏弹窗页 inline 标题+透明导航栏，标题不重叠不留白带。
+- 喜马拉雅登录入口从设置页去掉，只保留相声页顶部登录行。
+- 底部彻底整改：0.6.5 给 tabBar 设 configureWithTransparentBackground 覆盖 iOS 26 系统液态玻璃胶囊，真机实色灰且不收缩；改为清掉 standard/scrollEdge appearance 覆盖、交回系统原生高透明玻璃与 tabBarMinimizeBehavior(.onScrollDown) 滑动合并/静止分开，迷你条原生 accessory 无自带填充。

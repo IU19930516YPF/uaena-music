@@ -327,6 +327,8 @@ struct UaenaRecognitionView: View {
                 }
             }
             .navigationTitle("听歌识曲")
+            .navigationBarTitleDisplayMode(.inline)
+            .compatHiddenToolbarBackground()
             // 权限弹窗挂在页面最上层。
             .alert("需要麦克风权限", isPresented: $showPermissionAlert) {
                 #if os(iOS)

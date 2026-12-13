@@ -47,10 +47,6 @@ struct SettingsView: View {
         SettingsPageForm {
             MusicAccountsSection(presentation: accountsPresentation)
 
-            Section("相声 · 喜马拉雅") {
-                UaenaXimalayaAccountRow()
-            }
-
             Section {
                 #if os(macOS)
                 SettingsPageLink(page: .general, title: "外观", systemImage: "paintbrush")

@@ -185,6 +185,8 @@ struct UaenaXiangshengView: View {
 
                 ScrollView {
                     LazyVStack(spacing: 12) {
+                        AppTabRootTitleHeader(pageGapBelow: 12)
+                            .padding(.horizontal, -16)
                         if albums.isEmpty {
                             Text(statusText)
                                 .font(.system(size: 16))
@@ -220,12 +222,15 @@ struct UaenaXiangshengView: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 20)
                     .padding(.bottom, 8)
-                    .frame(maxWidth: .infinity)
+                    .containerRelativeFrame(.horizontal)
+                    .appTabRootTitleLift(pageTopPadding: 20)
                 }
+                .scrollClipDisabled(false)
                 .clipped()
 
             }
-            .navigationTitle("郭德纲于谦相声")
+            .appTabRootNavigationTitle("郭德纲于谦相声")
+            .compatHiddenToolbarBackground()
             .searchable(text: $searchText, prompt: "搜专辑（仍只显示郭德纲于谦）")
             .onSubmit(of: .search) { applySearch() }
             .onChange(of: searchText) { newValue in
@@ -363,12 +368,14 @@ private struct UaenaXiangshengTracksView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
                 .padding(.bottom, 8)
-                .frame(maxWidth: .infinity)
+                .containerRelativeFrame(.horizontal)
             }
             .clipped()
 
         }
         .navigationTitle(album.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .compatHiddenToolbarBackground()
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {

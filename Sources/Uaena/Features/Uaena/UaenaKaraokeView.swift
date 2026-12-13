@@ -410,6 +410,8 @@ struct UaenaKaraokeView: View {
                 }
             }
             .navigationTitle("K 歌")
+            .navigationBarTitleDisplayMode(.inline)
+            .compatHiddenToolbarBackground()
             .fileImporter(isPresented: $showImporter,
                           allowedContentTypes: [.audio]) { result in
                 if case .success(let url) = result {

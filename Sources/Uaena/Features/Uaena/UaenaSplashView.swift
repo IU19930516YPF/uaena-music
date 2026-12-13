@@ -281,5 +281,7 @@ struct UaenaSplashSettingsView: View {
         }
         .pageFormStyle()
         .navigationTitle("开屏设置")
+            .navigationBarTitleDisplayMode(.inline)
+            .compatHiddenToolbarBackground()
     }
 }

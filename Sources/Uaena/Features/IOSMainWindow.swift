@@ -1688,14 +1688,13 @@ private struct NativeTabBarVisibility: UIViewRepresentable {
             guard let root = window?.rootViewController,
                   let tabs = Self.tabBarController(in: root) else { return }
             if tabs.isTabBarHidden != hidesBar { tabs.setTabBarHidden(hidesBar, animated: false) }
-            // 高透明液态玻璃：清掉实色灰外观，只留系统玻璃透出底下内容。
-            let appearance = UITabBarAppearance()
-            appearance.configureWithTransparentBackground()
-            appearance.backgroundColor = .clear
-            appearance.shadowColor = .clear
-            tabs.tabBar.standardAppearance = appearance
-            tabs.tabBar.scrollEdgeAppearance = appearance
-            tabs.tabBar.backgroundColor = .clear
+            // 高透明液态玻璃 + 滑动合并：不要给 tabBar 设任何 appearance。
+            // 0.6.5 的 configureWithTransparentBackground 覆盖了 iOS 26 系统
+            // 液态玻璃胶囊，真机表现为实色灰底栏且不收缩合并；清掉覆盖，
+            // 交回系统原生玻璃与 tabBarMinimizeBehavior(.onScrollDown)。
+            if tabs.tabBar.standardAppearance != nil { tabs.tabBar.standardAppearance = nil }
+            if tabs.tabBar.scrollEdgeAppearance != nil { tabs.tabBar.scrollEdgeAppearance = nil }
+            tabs.tabBar.backgroundColor = nil
             tabs.tabBar.isTranslucent = true
         }
 
