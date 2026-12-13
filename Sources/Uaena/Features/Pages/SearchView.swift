@@ -346,7 +346,7 @@ struct SearchView: View {
 
     var body: some View {
         searchPage
-        .background { UaenaBackgroundLayer() }
+        .background { UaenaBackgroundLayer(pageKey: "explore") }
         .onSubmit(of: .search) {
             session.setQuery(searchText)
             #if os(iOS)

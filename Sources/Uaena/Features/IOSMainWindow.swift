@@ -1032,7 +1032,7 @@ public struct IOSMainWindow: View {
                         // Above Cover Flow, so the bar and the back button stay put while it is
                         // pushed in and out; while a row is up they act through it.
                         ZStack {
-                            Color.clear
+                            Color.clear.allowsHitTesting(false)
                             // Like the portrait tab bar, the tab stays marked on pages pushed below it.
                             LandscapeChromeBar(current: coverFlowShortcut(path: binding(for: selectedTab).wrappedValue) ?? .tab(selectedTab),
                                                transitionNamespace: nowPlayingTransition,

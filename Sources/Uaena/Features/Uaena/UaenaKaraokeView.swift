@@ -367,12 +367,8 @@ struct UaenaKaraokeView: View {
     }
 
     var body: some View {
-        NavigationStack {
             ZStack {
-                LinearGradient(
-                    colors: [.orange.opacity(0.26), .pink.opacity(0.22), .purple.opacity(0.24)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .ignoresSafeArea()
+                UaenaBackgroundLayer()
 
                 ScrollView {
                     VStack(spacing: 16) {
@@ -389,6 +385,7 @@ struct UaenaKaraokeView: View {
                             .multilineTextAlignment(.center)
                     }
                     .padding(16)
+                    PlayerClearanceSpacer()
                 }
 
                 // 逐句分数弹窗：最上层短暂显示。
@@ -408,6 +405,7 @@ struct UaenaKaraokeView: View {
                             .stroke(.white.opacity(0.4), lineWidth: 1)
                     }
                     .zIndex(100)
+                    .allowsHitTesting(false)
                     .transition(.scale.combined(with: .opacity))
                 }
             }
@@ -447,7 +445,6 @@ struct UaenaKaraokeView: View {
                 if engine.isRecording { engine.stopRecording() }
                 engine.stopPlayback()
             }
-        }
     }
 
     // MARK: 卡片

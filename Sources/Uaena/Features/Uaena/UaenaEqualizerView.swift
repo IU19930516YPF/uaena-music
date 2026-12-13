@@ -106,12 +106,8 @@ struct UaenaEqualizerView: View {
     }
 
     var body: some View {
-        NavigationStack {
             ZStack {
-                LinearGradient(
-                    colors: [.teal.opacity(0.26), .blue.opacity(0.22), .purple.opacity(0.24)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .ignoresSafeArea()
+                UaenaBackgroundLayer()
 
                 ScrollView {
                     VStack(spacing: 16) {
@@ -136,7 +132,6 @@ struct UaenaEqualizerView: View {
             }
             .navigationTitle("音效均衡")
             .onChange(of: settings) { newValue in newValue.save() }
-        }
     }
 
     // MARK: 卡片

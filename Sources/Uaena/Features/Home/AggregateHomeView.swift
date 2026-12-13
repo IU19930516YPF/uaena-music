@@ -50,7 +50,7 @@ struct AggregateHomeView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .environment(\.denseTrackRows, true)
-        .background { UaenaBackgroundLayer() }
+        .background { UaenaBackgroundLayer(pageKey: "home") }
         .appTabRootNavigationTitle(String(localized: "推荐"))
         .task(id: likedKey) {
             for home in model.homes { await home.loadSuggestions(force: false) }

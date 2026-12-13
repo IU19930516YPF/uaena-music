@@ -126,6 +126,7 @@ struct UaenaBackgroundSettingsView: View {
             Button("取消", role: .cancel) {}
             Button("用到全局") {
                 if store.applyToGlobal(from: pageKey, params: params) {
+                    params = store.resolvedParams(for: pageKey)
                     status = "已用到全局：全 App 页面统一此背景，逐页差异已清除"
                 } else {
                     status = "用到全局失败，全局背景未改动，请重试"

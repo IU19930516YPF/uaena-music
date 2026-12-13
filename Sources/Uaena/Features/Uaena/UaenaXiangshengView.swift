@@ -190,7 +190,7 @@ struct UaenaXiangshengView: View {
 
     var body: some View {
             ZStack(alignment: .bottom) {
-                UaenaBackgroundLayer()
+                UaenaBackgroundLayer(pageKey: "xiangsheng")
 
                 ScrollView {
                     LazyVStack(spacing: 12) {
@@ -337,7 +337,7 @@ private struct UaenaXiangshengTracksView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            UaenaBackgroundLayer()
+            UaenaBackgroundLayer(pageKey: "xiangsheng")
 
             ScrollView {
                 LazyVStack(spacing: 10) {
@@ -386,7 +386,7 @@ private struct UaenaXiangshengTracksView: View {
     }
 
     private func trackRow(_ track: UaenaXiangshengTrack, index: Int) -> some View {
-        let isCurrent = player.currentTrack?.id == Int(track.id % 2_000_000_000)
+        let isCurrent = player.currentTrack?.directURL != nil && player.currentTrack?.id == Int(track.id % 2_000_000_000)
         return HStack(spacing: 12) {
             Text(isCurrent && player.isPlaying ? "▶" : "\(index + 1)")
                 .font(.system(size: 16, weight: .semibold))
@@ -417,18 +417,19 @@ private struct UaenaXiangshengTracksView: View {
     }
 
     private func tap(_ track: UaenaXiangshengTrack) {
-        if player.currentTrack?.id == Int(track.id % 2_000_000_000) {
+        if player.currentTrack?.directURL != nil,
+           player.currentTrack?.id == Int(track.id % 2_000_000_000) {
             player.togglePlayPause()
             return
         }
-        guard track.playURL != nil else {
+        guard !track.isPaid, track.playURL != nil else {
             alertMessage = track.isPaid
                 ? "这是付费内容，本页不绕过付费，请在喜马拉雅官方 App 内收听。"
                 : "接口没有给出免费播放地址，换一集试试。"
             return
         }
         // 与音乐共用同一个播放器/队列/迷你条/播放页。
-        let queue = tracks.filter { $0.playURL != nil }.map { item in
+        let queue = tracks.filter { !$0.isPaid && $0.playURL != nil }.map { item in
             Track(id: Int(item.id % 2_000_000_000), name: item.title,
                   artist: "郭德纲 于谦", albumName: album.title, cover: album.cover,
                   duration: item.duration, directURL: item.playURL ?? "")

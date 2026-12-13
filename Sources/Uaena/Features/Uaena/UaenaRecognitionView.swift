@@ -296,12 +296,8 @@ struct UaenaRecognitionView: View {
     @State private var copied = false
 
     var body: some View {
-        NavigationStack {
             ZStack {
-                LinearGradient(
-                    colors: [.pink.opacity(0.28), .indigo.opacity(0.24), .cyan.opacity(0.22)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .ignoresSafeArea()
+                UaenaBackgroundLayer()
 
                 ScrollView {
                     VStack(spacing: 18) {
@@ -354,7 +350,6 @@ struct UaenaRecognitionView: View {
                 if engine.isBusy { engine.stop() }
                 engine.stopClipPlayback()
             }
-        }
     }
 
     // MARK: 组件

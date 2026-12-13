@@ -17,6 +17,7 @@ enum SettingsPage: Hashable {
     case about
     case licenses
     case uaenaBackground
+    case uaenaBackgroundPage(String)
     case uaenaKaraoke
     case uaenaEqualizer
     case uaenaRecognition
@@ -62,7 +63,11 @@ struct SettingsView: View {
             }
 
             Section {
-                SettingsPageLink(page: .uaenaBackground, title: "自定义背景", systemImage: "photo.on.rectangle.angled")
+                SettingsPageLink(page: .uaenaBackground, title: "自定义背景（全局）", systemImage: "photo.on.rectangle.angled")
+                SettingsPageLink(page: .uaenaBackgroundPage("home"), title: "推荐页背景", systemImage: "photo")
+                SettingsPageLink(page: .uaenaBackgroundPage("explore"), title: "探索页背景", systemImage: "photo")
+                SettingsPageLink(page: .uaenaBackgroundPage("xiangsheng"), title: "相声页背景", systemImage: "photo")
+                SettingsPageLink(page: .uaenaBackgroundPage("library"), title: "音乐库背景", systemImage: "photo")
                 SettingsPageLink(page: .uaenaKaraoke, title: "K歌", systemImage: "mic")
                 SettingsPageLink(page: .uaenaEqualizer, title: "音效均衡", systemImage: "slider.horizontal.3")
                 SettingsPageLink(page: .uaenaRecognition, title: "听歌识曲", systemImage: "waveform.and.magnifyingglass")
@@ -77,6 +82,7 @@ struct SettingsView: View {
             Section {
                 SettingsPageLink(page: .runLog, title: "运行日志", systemImage: "list.bullet.rectangle")
                 SettingsPageLink(page: .about, title: "关于", systemImage: "info.circle")
+                SettingsPageLink(page: .licenses, title: "开源许可", systemImage: "doc.text")
             }
         }
         #if os(iOS)
@@ -106,6 +112,7 @@ struct SettingsPageView: View {
         case .about: AboutSettingsPage()
         case .licenses: OpenSourceLicensesView()
         case .uaenaBackground: UaenaBackgroundSettingsView(pageKey: "global", pageTitle: "全局")
+        case .uaenaBackgroundPage(let key): UaenaBackgroundSettingsView(pageKey: key, pageTitle: key)
         case .uaenaKaraoke: UaenaKaraokeView()
         case .uaenaEqualizer: UaenaEqualizerView()
         case .uaenaRecognition: UaenaRecognitionView()

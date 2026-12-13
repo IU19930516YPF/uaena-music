@@ -10,10 +10,14 @@ import UIKit
 enum UaenaSplashTheme: String, CaseIterable {
     case goldOnBlack
     case redStick
+    case both
+    case random
     var title: String {
         switch self {
         case .goldOnBlack: return "黑金 UAENA"
         case .redStick: return "深红应援棒"
+        case .both: return "两个一起"
+        case .random: return "随机"
         }
     }
 }
@@ -61,12 +65,14 @@ struct UaenaSplashView: View {
     let onFinish: () -> Void
     @State private var appeared = false
     @State private var customImage: Image?
+    /// 本次启动实际显示的主题：随机在出现时抽定，两个一起先黑金后深红。
+    @State private var stage: UaenaSplashTheme = .goldOnBlack
 
     var body: some View {
         ZStack {
             if let customImage {
                 customImage.resizable().scaledToFill().ignoresSafeArea()
-            } else if UaenaSplashStore.theme == .redStick {
+            } else if stage == .redStick {
                 Color(red: 0.45, green: 0.02, blue: 0.05).ignoresSafeArea()
                 VStack(spacing: 28) {
                     Image("UaenaLogo").resizable().scaledToFit()
@@ -119,8 +125,20 @@ struct UaenaSplashView: View {
         }
         .onAppear {
             loadCustomImage()
+            let theme = UaenaSplashStore.theme
+            stage = theme == .random
+                ? (Bool.random() ? .goldOnBlack : .redStick)
+                : (theme == .redStick ? .redStick : .goldOnBlack)
             withAnimation(.easeOut(duration: 1.1)) { appeared = true }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { onFinish() }
+            if theme == .both, customImage == nil {
+                // 两个一起：黑金约 1.4 秒后切深红，再约 1.4 秒结束，可跳过。
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                    withAnimation(.easeInOut(duration: 0.35)) { stage = .redStick }
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.8) { onFinish() }
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { onFinish() }
+            }
         }
     }
 
@@ -173,8 +191,9 @@ struct UaenaSplashSettingsView: View {
                     Task {
                         if let data = try? await item?.loadTransferable(type: Data.self) {
                             UaenaSplashStore.saveCustomImage(data)
-                            hasCustom = true
+                            hasCustom = UaenaSplashStore.customImageURL != nil
                         }
+                        pickerItem = nil
                     }
                 }
                 #endif
@@ -188,6 +207,8 @@ struct UaenaSplashSettingsView: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
+        .scrollContentBackground(.hidden)
+        .background { UaenaBackgroundLayer() }
         .navigationTitle("开屏设置")
     }
 }
