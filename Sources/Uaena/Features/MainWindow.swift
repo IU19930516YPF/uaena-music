@@ -328,8 +328,15 @@ struct MainWindow: View {
         }
         #if os(iOS)
         .backgroundPreferenceValue(AppPageBackgroundKey.self) { color in
-            (color ?? Theme.LikedMusic.background(colorScheme))
-                .ignoresSafeArea(.container)
+            // 有全局背景图时透出全局层，不铺实心灰底盖住它。
+            if color == nil,
+               UaenaBackgroundStore.shared.resolvedImage(
+                   for: UaenaBackgroundStore.globalKey) != nil {
+                UaenaBackgroundLayer()
+            } else {
+                (color ?? Theme.LikedMusic.background(colorScheme))
+                    .ignoresSafeArea(.container)
+            }
         }
         #endif
         .coordinateSpace(name: "mainWindow")
@@ -457,7 +464,7 @@ struct MainWindow: View {
                     .zIndex(1)
             }
         }
-        .background(Theme.LikedMusic.background(colorScheme))
+        .background { UaenaBackgroundLayer() }
         #endif
     }
 

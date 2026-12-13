@@ -120,6 +120,14 @@ struct DetailArtworkBackground: ViewModifier {
     @State private var assets: DetailArtworkAssets?
     @State private var backgroundID = 0
     @State private var foregroundScheme: ColorScheme?
+    @ObservedObject private var backgroundStore = UaenaBackgroundStore.shared
+
+    /// 用户设了全局背景图时，详情/歌单/专辑/歌手页一律跟随全局图，
+    /// 封面取色实心底（灰底）不得盖住它（2026-12-13 真机反馈：
+    /// 每日推荐详情页仍是灰底、全局图片没变）。
+    private var followsGlobalBackground: Bool {
+        backgroundStore.resolvedImage(for: UaenaBackgroundStore.globalKey) != nil
+    }
 
     private var palette: DetailArtworkAssets {
         assets ?? .fallback(dark: systemScheme == .dark)
@@ -127,7 +135,7 @@ struct DetailArtworkBackground: ViewModifier {
 
     var phoneLayout = PhonePageLayout()
     private var usesArtworkBackground: Bool {
-        enabled && phoneLayout.isEnabled
+        enabled && phoneLayout.isEnabled && !followsGlobalBackground
     }
 
     func body(content: Content) -> some View {
@@ -152,7 +160,9 @@ struct DetailArtworkBackground: ViewModifier {
                     }
                     .ignoresSafeArea().accessibilityHidden(true)
                 } else if enabled {
-                    Theme.LikedMusic.background(systemScheme)
+                    // 非手机布局 / 跟随全局：铺全局背景层（图+高透明），
+                    // 不再用实心灰底。
+                    UaenaBackgroundLayer()
                 }
                 // enabled=false（如手机音乐库）：不铺实心底，透出自定义背景，
                 // 也不会在顶部安全区露出蓝条。

@@ -31,7 +31,7 @@ struct FMView: View {
 
     private var backdrop: some View {
         ZStack {
-            Platform.windowBackgroundColor
+            UaenaBackgroundLayer()
             if let cover = track?.album.picUrl?.resizedImageURL(384) {
                 CachedAsyncImage(url: cover)
                     .scaledToFill()

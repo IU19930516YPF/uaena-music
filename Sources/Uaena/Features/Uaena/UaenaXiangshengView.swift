@@ -224,7 +224,9 @@ struct UaenaXiangshengView: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 20)
                     .padding(.bottom, 8)
+                    .frame(maxWidth: .infinity)
                 }
+                .clipped()
 
             }
             .navigationTitle("郭德纲于谦相声")
@@ -257,13 +259,16 @@ struct UaenaXiangshengView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(albumMeta(album))
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(1)
             Image(systemName: "chevron.right")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.secondary)
@@ -362,7 +367,9 @@ private struct UaenaXiangshengTracksView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
                 .padding(.bottom, 8)
+                .frame(maxWidth: .infinity)
             }
+            .clipped()
 
         }
         .navigationTitle(album.title)
@@ -397,14 +404,19 @@ private struct UaenaXiangshengTracksView: View {
                     .font(.system(size: 16, weight: isCurrent ? .bold : .regular))
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(trackMeta(track))
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .truncationMode(.tail)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(1)
         }
         .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(UaenaXiangshengGlassCard())
         .contentShape(Rectangle())
     }
