@@ -1176,15 +1176,29 @@ public struct IOSMainWindow: View {
                 Group {
                     if chromeMerged {
                         mergedBottomBar
-                            .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .bottom)))
+                            // Rise and grow out of the tab bar's place while
+                            // the split bars sink and shrink into it, so the
+                            // two states read as one morphing capsule.
+                            .transition(.asymmetric(
+                                insertion: .offset(y: 26)
+                                    .combined(with: .scale(scale: 0.88, anchor: .bottom))
+                                    .combined(with: .opacity),
+                                removal: .offset(y: 18)
+                                    .combined(with: .scale(scale: 0.92, anchor: .bottom))
+                                    .combined(with: .opacity)))
                     } else {
                         legacyBottomBar
-                            .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
+                            .transition(.asymmetric(
+                                insertion: .offset(y: 20)
+                                    .combined(with: .scale(scale: 0.94, anchor: .bottom))
+                                    .combined(with: .opacity),
+                                removal: .offset(y: 30)
+                                    .combined(with: .scale(scale: 0.90, anchor: .bottom))
+                                    .combined(with: .opacity)))
                     }
                 }
                 .padding(.bottom, 6)
-                .animation(reduceMotion ? .easeOut(duration: 0.15)
-                           : .spring(response: 0.38, dampingFraction: 0.82), value: chromeMerged)
+                .animation(chromeMergeAnimation, value: chromeMerged)
             }
         }
     }
@@ -1238,23 +1252,42 @@ public struct IOSMainWindow: View {
                 guard !isPhoneLandscape else { return }
                 let dy = value.translation.height
                 guard abs(dy) > abs(value.translation.width) else { return }
-                if dy < -18 { setChromeMerged(true) }
-                else if dy > 36 { setChromeMerged(false) }
+                if dy < -18 {
+                    // Scrolling up: merge, and cancel any pending expand so
+                    // it never flickers back mid-scroll.
+                    chromeMergeGeneration += 1
+                    setChromeMerged(true)
+                } else if dy > 36 {
+                    chromeMergeGeneration += 1
+                    setChromeMerged(false)
+                }
             }
             .onEnded { _ in
-                // 静止分开：松手后稍等惯性滚动，再展开。
+                // 静止分开：松手后合并态保持约 2.8 秒再展开（原 1.1 秒太短，
+                // 机主 2026-12-14 反馈停住没多久就变回去）；期间再滑动会
+                // 作废这次展开，不反复横跳。
                 chromeMergeGeneration += 1
                 let generation = chromeMergeGeneration
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.8) {
                     if generation == chromeMergeGeneration { setChromeMerged(false) }
                 }
             }
     }
 
+    /// Merge/split spring: soft and slightly bouncy so size, corner,
+    /// opacity and offset travel together. Reduced motion or serious
+    /// thermal pressure shortens it instead of removing the feedback.
+    private var chromeMergeAnimation: Animation {
+        if reduceMotion { return .easeOut(duration: 0.15) }
+        if ThermalGovernor.shared.level >= 2 {
+            return .spring(response: 0.32, dampingFraction: 0.9)
+        }
+        return .spring(response: 0.55, dampingFraction: 0.78)
+    }
+
     private func setChromeMerged(_ merged: Bool) {
         guard chromeMerged != merged else { return }
-        withAnimation(reduceMotion ? .easeOut(duration: 0.15)
-                      : .spring(response: 0.38, dampingFraction: 0.82)) {
+        withAnimation(chromeMergeAnimation) {
             chromeMerged = merged
         }
     }
