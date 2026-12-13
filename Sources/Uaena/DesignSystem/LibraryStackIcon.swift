@@ -143,26 +143,23 @@ extension LibraryStackIcon {
 }
 #endif
 
-/// 相声「德」字圆徽图标（机主 2026-12-14 指定 logo 样式，矢量绘制）：
-/// 双圈圆徽 + 衬线粗体「德」字，模板着色——选中红、未选中黑，
-/// 与底栏其他图标同视觉大小。替代此前的折扇（与另外三个风格不一致）。
+/// 相声「德」字圆徽图标（机主 2026-12-14 指定 logo，照原图提取的
+/// 模板图，见 XiangshengDeIconImage）：模板着色选中红、未选中黑，
+/// 与底栏其他图标同视觉大小。替代此前的折扇。
 struct XiangshengDeIcon: View {
     var body: some View {
-        GeometryReader { geo in
-            let side = min(geo.size.width, geo.size.height)
-            ZStack {
-                Circle()
-                    .stroke(lineWidth: side * 0.075)
-                Circle()
-                    .stroke(lineWidth: side * 0.035)
-                    .padding(side * 0.085)
+        Group {
+            if let image = XiangshengDeIconImage.platformImage {
+                Image(platformImage: image)
+                    .renderingMode(.template)
+                    .resizable()
+                    .interpolation(.high)
+                    .antialiased(true)
+                    .aspectRatio(1, contentMode: .fit)
+            } else {
                 Text("德")
-                    .font(.system(size: side * 0.58, weight: .black, design: .serif))
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
+                    .font(.system(size: 20, weight: .black, design: .serif))
             }
-            .frame(width: side, height: side)
-            .position(x: geo.size.width / 2, y: geo.size.height / 2)
         }
         .accessibilityHidden(true)
     }
@@ -172,11 +169,14 @@ struct XiangshengDeIcon: View {
 extension XiangshengDeIcon {
     /// Template bitmap for system tab bars, which only accept images.
     @MainActor static let tabBarImage: UIImage = {
-        let renderer = ImageRenderer(
-            content: XiangshengDeIcon().foregroundStyle(Color.black)
-                .frame(width: 27, height: 27))
-        renderer.scale = 3
-        return (renderer.uiImage ?? UIImage()).withRenderingMode(.alwaysTemplate)
+        if let image = XiangshengDeIconImage.platformImage {
+            let size = CGSize(width: 27, height: 27)
+            let rendered = UIGraphicsImageRenderer(size: size).image { _ in
+                image.draw(in: CGRect(origin: .zero, size: size))
+            }
+            return rendered.withRenderingMode(.alwaysTemplate)
+        }
+        return UIImage()
     }()
 }
 #endif
