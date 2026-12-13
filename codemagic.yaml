@@ -22,15 +22,24 @@ workflows:
           include: true
       cancel_previous_builds: true
     scripts:
-      - name: Select Xcode 26.3 if present, else newest 26.x
+      - name: Select Xcode (26.3 preferred, newest 26.x, else newest available)
         script: |
-          if [ -d /Applications/Xcode_26.3.app ]; then
-            export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
-          else
-            FALLBACK=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
-            [ -n "$FALLBACK" ] || { echo "No Xcode 26.x on this instance" >&2; ls /Applications | grep -i xcode >&2; exit 1; }
-            export DEVELOPER_DIR="$FALLBACK/Contents/Developer"
-          fi
+          # Codemagic instances name Xcode with hyphens (Xcode-27.2.app)
+          # and may carry no 26.x at all (first build 2026-12-14 failed
+          # here: only Xcode-27.2.app + Xcode.app present). Prefer the
+          # pinned 26.3 in either naming, then newest 26.x, then the
+          # newest Xcode present so the build can proceed and surface
+          # any real compatibility errors instead of dying on selection.
+          pick() { ls -d "$@" 2>/dev/null | sort -V | tail -1; }
+          XCODE_APP=""
+          for cand in /Applications/Xcode_26.3.app /Applications/Xcode-26.3.app; do
+            [ -d "$cand" ] && XCODE_APP="$cand" && break
+          done
+          [ -n "$XCODE_APP" ] || XCODE_APP=$(pick /Applications/Xcode_26*.app /Applications/Xcode-26*.app)
+          [ -n "$XCODE_APP" ] || XCODE_APP=$(pick /Applications/Xcode-*.app /Applications/Xcode_*.app)
+          [ -n "$XCODE_APP" ] || XCODE_APP=/Applications/Xcode.app
+          [ -d "$XCODE_APP" ] || { echo "No Xcode found on this instance" >&2; ls /Applications | grep -i xcode >&2; exit 1; }
+          export DEVELOPER_DIR="$XCODE_APP/Contents/Developer"
           echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> $CM_ENV
           echo "Using $DEVELOPER_DIR"
           xcodebuild -version
