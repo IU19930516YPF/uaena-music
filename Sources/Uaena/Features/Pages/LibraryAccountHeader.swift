@@ -269,7 +269,7 @@ private struct LibraryAvatarStack: View {
         let behind = shownBehind
         ZStack(alignment: .leading) {
             if entries.isEmpty {
-                placeholder
+                avatarPlaceholder()
                     .frame(width: side, height: side)
                     .clipShape(Circle())
             }
@@ -297,10 +297,10 @@ private struct LibraryAvatarStack: View {
             let fixed = raw.hasPrefix("//") ? "https:" + raw
                 : raw.hasPrefix("http://") ? "https://" + raw.dropFirst(7) : raw
             return fixed.isEmpty ? nil : URL(string: fixed)
-        }) { placeholder(entry) }
+        }) { avatarPlaceholder(entry) }
     }
 
-    private func placeholder(_ entry: Entry? = nil) -> some View {
+    private func avatarPlaceholder(_ entry: Entry? = nil) -> some View {
         ZStack {
             Rectangle().fill(Theme.accent.opacity(0.18))
             Text(String(entry?.nickname.prefix(1) ?? "U"))
