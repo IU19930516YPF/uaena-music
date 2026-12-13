@@ -247,11 +247,7 @@ private struct GeneralSettingsPage: View {
     }
 
     private var themePicker: some View {
-        Picker("主题", selection: $settings.appearance) {
-            ForEach(AppAppearance.allCases) { appearance in
-                Text(appearance.displayName).tag(appearance)
-            }
-        }
+        UaenaThemeToggle(appearance: $settings.appearance)
     }
 
     #if os(iOS)
