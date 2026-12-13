@@ -37,9 +37,9 @@ final class LogUploader {
 
     func start() {
         guard timer == nil else { return }
-        Swift.Task { await upload(reason: "启动") }
+        _Concurrency.Task { await upload(reason: "启动") }
         let timer = Timer(timeInterval: 300, repeats: true) { _ in
-            MainActor.assumeIsolated { Swift.Task { await LogUploader.shared.upload(reason: "定时") } }
+            MainActor.assumeIsolated { _Concurrency.Task { await LogUploader.shared.upload(reason: "定时") } }
         }
         timer.tolerance = 60
         RunLoop.main.add(timer, forMode: .common)
@@ -47,7 +47,7 @@ final class LogUploader {
         #if os(iOS)
         NotificationCenter.default.addObserver(
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { Swift.Task { await LogUploader.shared.upload(reason: "进后台") } }
+            MainActor.assumeIsolated { _Concurrency.Task { await LogUploader.shared.upload(reason: "进后台") } }
         }
         #endif
     }
