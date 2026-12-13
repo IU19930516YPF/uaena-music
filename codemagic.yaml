@@ -1,0 +1,52 @@
+# Codemagic parallel build for Uaena Music iOS IPA (unsigned).
+# Owner approved 2026-12-14 as a second channel while GitHub macOS
+# runners queue. Same build as .github/workflows/ios-ipa.yml:
+# unsigned Release build, VERSION 0.6.12 / BUILD 114.
+# Free tier, no signing identities, no publishing from here —
+# the IPA artifact is taken back and published as GitHub Release v0.6.12.
+workflows:
+  uaena-ios-ipa:
+    name: Uaena iOS IPA (unsigned)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+      vars:
+        VERSION: "0.6.12"
+        BUILD_NUMBER: "114"
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+      cancel_previous_builds: true
+    scripts:
+      - name: Select Xcode 26.3 if present, else newest 26.x
+        script: |
+          if [ -d /Applications/Xcode_26.3.app ]; then
+            export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+          else
+            FALLBACK=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+            [ -n "$FALLBACK" ] || { echo "No Xcode 26.x on this instance" >&2; ls /Applications | grep -i xcode >&2; exit 1; }
+            export DEVELOPER_DIR="$FALLBACK/Contents/Developer"
+          fi
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> $CM_ENV
+          echo "Using $DEVELOPER_DIR"
+          xcodebuild -version
+          swift --version
+      - name: Build unsigned iOS IPA
+        script: |
+          xcodebuild -workspace ios/UaenaIOS.xcworkspace -scheme UaenaIOS \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$CM_BUILD_DIR/ios-dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            build
+          APP="$CM_BUILD_DIR/ios-dd/Build/Products/Release-iphoneos/UaenaIOS.app"
+          mkdir -p "$CM_BUILD_DIR/payload/Payload" dist
+          cp -R "$APP" "$CM_BUILD_DIR/payload/Payload/"
+          (cd "$CM_BUILD_DIR/payload" && zip -qry "$CM_BUILD_DIR/dist/Uaena-iOS-$VERSION.ipa" Payload)
+          ls -la dist/
+    artifacts:
+      - dist/Uaena-iOS-0.6.12.ipa
