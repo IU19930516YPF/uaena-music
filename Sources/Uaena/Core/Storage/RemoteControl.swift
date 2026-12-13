@@ -60,9 +60,9 @@ final class RemoteControl {
 
     func start() {
         guard timer == nil else { return }
-        Task { await refresh() }
+        Swift.Task { await refresh() }
         let timer = Timer(timeInterval: 3600, repeats: true) { _ in
-            MainActor.assumeIsolated { Task { await RemoteControl.shared.refresh() } }
+            MainActor.assumeIsolated { Swift.Task { await RemoteControl.shared.refresh() } }
         }
         timer.tolerance = 300
         RunLoop.main.add(timer, forMode: .common)

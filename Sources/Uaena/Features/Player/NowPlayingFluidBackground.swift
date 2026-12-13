@@ -35,9 +35,8 @@ struct NowPlayingFluidBackground: View {
     var body: some View {
         FluidBackgroundSurface(artwork: artwork, artworkKey: artworkKey, colors: colors,
             running: playing && !reduceMotion && allowsAnimation && visibility.isVisible && thermal.fluidFrameRate > 0,
-            frameRate: max(thermal.fluidFrameRate, 1),
             dark: colorScheme == .dark, increasedContrast: contrast == .increased,
-            reduceMotion: reduceMotion)
+            reduceMotion: reduceMotion, frameRate: max(thermal.fluidFrameRate, 1))
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .ignoresSafeArea()
