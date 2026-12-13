@@ -27,6 +27,15 @@ final class IOSUpdater: NSObject, ObservableObject {
 
     @Published var phase: Phase = .idle
     @Published var showSheet = false
+    static let dismissedKey = "update.dismissedVersion"
+
+    /// 「稍后」: hide now and don't auto-prompt for this version again.
+    func dismissAvailable() {
+        if case .available(let release) = phase {
+            UserDefaults.standard.set(release.version, forKey: Self.dismissedKey)
+        }
+        showSheet = false
+    }
 
     private var downloadTask: URLSessionDownloadTask?
     private var progressContinuation: CheckedContinuation<URL, Error>?
@@ -43,10 +52,14 @@ final class IOSUpdater: NSObject, ObservableObject {
         Task {
             do {
                 let latest = try await ReleaseChecker.latest()
-                if ReleaseChecker.isNewer(latest.version, than: ReleaseChecker.currentVersion) {
+                if ReleaseChecker.isNewer(latest) {
                     RunLog.info(.update, "\(interactive ? "手动" : "自动")检查更新：发现新版本 \(latest.version)")
                     phase = .available(latest)
-                    showSheet = true
+                    // A version the user put off stays quiet until they check
+                    // manually; a newer one prompts again.
+                    if interactive || UserDefaults.standard.string(forKey: Self.dismissedKey) != latest.version {
+                        showSheet = true
+                    }
                 } else {
                     RunLog.info(.update, "\(interactive ? "手动" : "自动")检查更新：已是最新版本 \(ReleaseChecker.currentVersion)")
                     phase = .upToDate
@@ -216,15 +229,25 @@ struct IOSUpdaterSheet: View {
                 Image(systemName: "arrow.down.circle.fill")
                     .font(.system(size: 44)).foregroundStyle(Theme.accent)
                 VStack(spacing: Theme.Spacing.tight) {
-                    Text("发现新版本 \(release.version)").font(Theme.Typography.cardTitle)
-                    Text("当前版本 \(ReleaseChecker.currentVersion)")
+                    Text("发现新版本 \(release.version)\(release.build.map { "（构建 \($0)）" } ?? "")")
+                        .font(Theme.Typography.cardTitle)
+                    Text("当前版本 \(ReleaseChecker.currentVersion)（构建 \(ReleaseChecker.currentBuild)）")
                         .font(Theme.Typography.caption).foregroundStyle(.secondary)
                 }
-                Text("已装 TrollStore（巨魔）将自动安装；否则用「下载 IPA」手动侧载")
+                if !release.notes.isEmpty {
+                    ScrollView {
+                        Text(release.notes)
+                            .font(Theme.Typography.caption)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .textSelection(.enabled)
+                    }
+                    .frame(maxHeight: 180)
+                }
+                Text("点「立即更新」下载 IPA 后导入你的签名工具安装；装了 TrollStore（巨魔）可自动安装")
                     .font(Theme.Typography.caption).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                primaryButton("自动安装（TrollStore）") { updater.installViaTrollStore(release) }
-                Button("下载 IPA 手动侧载") { updater.download(release) }
+                primaryButton("立即更新") { updater.download(release) }
+                Button("自动安装（TrollStore）") { updater.installViaTrollStore(release) }
                     .buttonStyle(.plain)
                     .font(Theme.Typography.body.weight(.medium))
                     .foregroundStyle(Theme.accent)
@@ -265,7 +288,7 @@ struct IOSUpdaterSheet: View {
         }
         .padding(Theme.Spacing.largeSection)
         .frame(maxWidth: .infinity)
-        .presentationDetents([.height(360)])
+        .presentationDetents([.medium, .large])
     }
 
     private func primaryButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
@@ -280,7 +303,7 @@ struct IOSUpdaterSheet: View {
 
     private var laterButton: some View {
         Button("稍后") {
-            IOSUpdater.shared.showSheet = false
+            IOSUpdater.shared.dismissAvailable()
             dismiss()
         }
         .buttonStyle(.plain).font(Theme.Typography.secondary).foregroundStyle(.secondary)

@@ -548,7 +548,7 @@ final class SettingsManager: ObservableObject {
         defaults.set(annotation.rawValue, forKey: Keys.annotation)
         defaults.set(true, forKey: Keys.verbatimLyrics)
         Keys.legacySourceKeys.forEach(defaults.removeObject(forKey:))
-        autoCheckUpdates = defaults.object(forKey: Keys.autoCheckUpdates) as? Bool ?? false
+        autoCheckUpdates = defaults.object(forKey: Keys.autoCheckUpdates) as? Bool ?? true
         showDesktopLyrics = defaults.object(forKey: Keys.desktopLyrics) as? Bool ?? false
         automixEnabled = defaults.object(forKey: Keys.automix) as? Bool ?? false
         Keys.legacyAutoMixKeys.forEach(defaults.removeObject(forKey:))

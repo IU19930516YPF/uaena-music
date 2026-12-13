@@ -10,6 +10,10 @@ enum ReleaseChecker {
 
     struct Release {
         let version: String
+        /// Build number parsed from the release notes (`构建 110`), when present.
+        let build: Int?
+        /// Release notes shown in the update prompt.
+        let notes: String
         /// The release page (fallback download link).
         let url: URL
         /// Direct download URL of the iOS IPA asset, when present.
@@ -18,6 +22,17 @@ enum ReleaseChecker {
 
     static var currentVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+    }
+
+    static var currentBuild: Int {
+        Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") ?? 0
+    }
+
+    /// Newer by version, then by build number within the same version.
+    static func isNewer(_ release: Release) -> Bool {
+        if isNewer(release.version, than: currentVersion) { return true }
+        if release.version == currentVersion, let build = release.build { return build > currentBuild }
+        return false
     }
 
     static func latest() async throws -> Release {
@@ -39,8 +54,11 @@ enum ReleaseChecker {
         let assets = obj["assets"] as? [[String: Any]] ?? []
         let ipa = assets.first { ($0["name"] as? String)?.lowercased().hasSuffix(".ipa") == true }
         let ipaURL = (ipa?["browser_download_url"] as? String).flatMap(URL.init)
+        let notes = (obj["body"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let build = notes.range(of: #"(?:构建|build)[:： ]*(\d+)"#, options: .regularExpression)
+            .flatMap { Int(notes[$0].filter(\.isNumber)) }
         return Release(version: tag.hasPrefix("v") ? String(tag.dropFirst()) : tag,
-                       url: url, ipaURL: ipaURL)
+                       build: build, notes: notes, url: url, ipaURL: ipaURL)
     }
 
     /// True when `remote` is newer than `local` (numeric dotted compare).

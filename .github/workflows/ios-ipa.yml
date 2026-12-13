@@ -2,9 +2,15 @@ name: iOS IPA (unsigned)
 
 on:
   workflow_dispatch:
+  # Bumping VERSION/BUILD_NUMBER in this file is the release action:
+  # pushing it builds the IPA and publishes the GitHub Release the
+  # in-app updater reads.
+  push:
+    branches: [main]
+    paths: [".github/workflows/ios-ipa.yml"]
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
@@ -37,6 +43,23 @@ jobs:
           cp -R "$APP" "$RUNNER_TEMP/payload/Payload/"
           (cd "$RUNNER_TEMP/payload" && zip -qry "$GITHUB_WORKSPACE/dist/Uaena-iOS-$VERSION.ipa" Payload)
           ls -la dist/
+
+      - name: Publish release for in-app update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Uaena Music $VERSION（构建 $BUILD_NUMBER）"
+            echo
+            awk -v v="## $VERSION" '$0 ~ "^" v {found=1; next} found && /^## / {exit} found' docs/UAENA-LEDGER.md
+          } > "$RUNNER_TEMP/release-notes.md"
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release upload "v$VERSION" "dist/Uaena-iOS-$VERSION.ipa" --clobber
+            gh release edit "v$VERSION" --title "Uaena Music $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
+          else
+            gh release create "v$VERSION" "dist/Uaena-iOS-$VERSION.ipa" \
+              --title "Uaena Music $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
