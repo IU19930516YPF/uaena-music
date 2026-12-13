@@ -72,6 +72,14 @@ struct MusicAccountsSection: View {
                     .deleteDisabled(true)
                     .disabled(manager.isSwitching)
             }
+            #if os(iOS)
+            .onMove { offsets, destination in
+                var entries = AccountCardEntry.all
+                entries.move(fromOffsets: offsets, toOffset: destination)
+                aggregate.setOrder(Self.platformOrder(of: entries))
+                Task { await aggregate.adoptBase() }
+            }
+            #endif
             // 喜马拉雅与五平台同列账号管理（相声页顶部不再放登录行）。
             UaenaXimalayaAccountRow()
                 .padding(.horizontal, 16).padding(.vertical, 12)
@@ -81,14 +89,6 @@ struct MusicAccountsSection: View {
                 .listRowSeparator(.hidden)
                 .moveDisabled(true)
                 .deleteDisabled(true)
-            #if os(iOS)
-            .onMove { offsets, destination in
-                var entries = AccountCardEntry.all
-                entries.move(fromOffsets: offsets, toOffset: destination)
-                aggregate.setOrder(Self.platformOrder(of: entries))
-                Task { await aggregate.adoptBase() }
-            }
-            #endif
         } header: {
             HStack {
                 Text("账号管理")
