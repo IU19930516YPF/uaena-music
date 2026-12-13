@@ -715,14 +715,14 @@ final class PluginRuntime: @unchecked Sendable {
                     throw HostFailure("permission-denied", "fetchHosts must be declared in plugin.json hosts")
                 }
                 let request = PluginPageRequest(url: url, fetchHosts: fetchHosts, allowedHosts: manifest.hosts ?? [])
-                let manifest = manifest
-                let directory = directory
+                let pluginManifest = manifest
+                let pluginDirectory = directory
                 Task { @MainActor [weak self] in
                     guard let services = PluginServices.interface else {
                         settle(.failure(.host("unsupported", "No web view"))); return
                     }
                     do {
-                        let page = try await services.openPage(request, plugin: manifest, directory: directory)
+                        let page = try await services.openPage(request, plugin: pluginManifest, directory: pluginDirectory)
                         let handle = UUID().uuidString
                         guard let self else { page.close(); return }
                         let stored: Bool = await withCheckedContinuation { continuation in
