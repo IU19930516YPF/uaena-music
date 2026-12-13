@@ -2,7 +2,7 @@ name: iOS IPA (unsigned)
 
 on:
   workflow_dispatch:
-  # Bumping VERSION/BUILD_NUMBER in this file is the release action:
+  # Bumping VERSION/BUILD_NUMBER in this file is the release action (0.6.12 also carries pitch/speed):
   # pushing it builds the IPA and publishes the GitHub Release the
   # in-app updater reads.
   push:

@@ -88,6 +88,16 @@ final class AudioPlaybackEngine {
         }
     }
 
+    /// User speed (0.75-1.5) and pitch shift (semitones). Applied to both
+    /// decks so an AutoMix hand-over keeps them; the transition envelope
+    /// scales around the user speed and restores it at the end.
+    func applyUserPitchSpeed(rate: Float, pitchSemitones: Float) {
+        controller.userRate = rate
+        for deck in decks {
+            deck.applyUserPitchSpeed(rate: rate, pitchSemitones: pitchSemitones)
+        }
+    }
+
     var volume: Float {
         get { outputVolume }
         set {

@@ -72,6 +72,9 @@ final class AutoMixDeckTransitionController {
         }
     }
 
+    /// The user's playback speed; transitions envelope around it and
+    /// restore it afterwards instead of forcing 1x.
+    var userRate: Float = 1
     private var preparationGeneration = 0
     private var baseVolume: Float = 1
     private var deckGains: [Float] = [1, 0]
@@ -171,7 +174,7 @@ final class AutoMixDeckTransitionController {
             ? [1, 0]
             : [0, 1]
         activeDeck.rate =
-            wantsPlayback ? 1 : 0
+            wantsPlayback ? userRate : 0
         applyOutputVolumes()
         onTransitionProgress?(0)
     }
@@ -405,10 +408,10 @@ final class AutoMixDeckTransitionController {
                     ),
                 wallClockDuration:
                     transition.plan.duration,
-                startRate: 1,
+                startRate: Double(userRate),
                 endRate:
                     transition.plan
-                        .outgoingEndPlaybackRate
+                        .outgoingEndPlaybackRate * Double(userRate)
             )
         let incomingProgress =
             AutoMixTempoEnvelope.progress(
@@ -423,8 +426,8 @@ final class AutoMixDeckTransitionController {
                     transition.plan.duration,
                 startRate:
                     transition.plan
-                        .incomingStartPlaybackRate,
-                endRate: 1
+                        .incomingStartPlaybackRate * Double(userRate),
+                endRate: Double(userRate)
             )
         transition.lastProgress = max(
             transition.lastProgress,
@@ -448,10 +451,10 @@ final class AutoMixDeckTransitionController {
     ) -> Float {
         AutoMixTempoEnvelope.playbackRate(
             at: progress,
-            startRate: 1,
+            startRate: Double(userRate),
             endRate:
                 transition.plan
-                    .outgoingEndPlaybackRate
+                    .outgoingEndPlaybackRate * Double(userRate)
         )
     }
 
@@ -463,8 +466,8 @@ final class AutoMixDeckTransitionController {
             at: progress,
             startRate:
                 transition.plan
-                    .incomingStartPlaybackRate,
-            endRate: 1
+                    .incomingStartPlaybackRate * Double(userRate),
+            endRate: Double(userRate)
         )
     }
 
@@ -500,7 +503,7 @@ final class AutoMixDeckTransitionController {
             transition.incomingDeckIndex
         resetAutoMixEqualizers()
         activeDeck.rate =
-            wantsPlayback ? 1 : 0
+            wantsPlayback ? userRate : 0
         deckGains = activeDeckIndex == 0
             ? [1, 0]
             : [0, 1]

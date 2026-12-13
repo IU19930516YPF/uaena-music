@@ -79,6 +79,7 @@ struct NowPlayingView: View {
     @State private var showLyricsOnMobile = false
     @State private var showKaraoke = false
     @State private var showEqualizer = false
+    @State private var showPitchSpeed = false
     private enum IPadPanel { case lyrics, queue, comments }
     @State private var iPadPanel: IPadPanel = .lyrics
     @State private var iPadComments: SongCommentsStore?
@@ -737,6 +738,8 @@ struct NowPlayingView: View {
             HStack(spacing: Theme.Spacing.small) {
                 iPadPanelButton("k.circle", label: "K歌", selected: false) { showKaraoke = true }
                 iPadPanelButton("slider.horizontal.3", label: "音效均衡", selected: false) { showEqualizer = true }
+                iPadPanelButton("arrow.up.and.down", label: "升降调",
+                                selected: player.pitchSemitones != 0 || player.playbackSpeed != 1.0) { showPitchSpeed = true }
             }
             .fixedSize(horizontal: true, vertical: false)
             Spacer(minLength: 8)
@@ -782,6 +785,14 @@ struct NowPlayingView: View {
                 UaenaKaraokeView()
                     .toolbar { ToolbarItem(placement: .cancellationAction) {
                         Button("完成") { showKaraoke = false }
+                    } }
+            }
+        }
+        .sheet(isPresented: $showPitchSpeed) {
+            NavigationStack {
+                UaenaPitchSpeedView()
+                    .toolbar { ToolbarItem(placement: .cancellationAction) {
+                        Button("完成") { showPitchSpeed = false }
                     } }
             }
         }

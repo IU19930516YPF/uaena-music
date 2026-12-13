@@ -30,6 +30,9 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     private var isSeeking = false
     private var wantsPlayback = false
     private var playbackRate: Float = 1
+    /// User pitch shift in semitones; survives clear()/load() so a track
+    /// change keeps it until the player applies the next track's values.
+    private(set) var pitchSemitones: Float = 0
     private var outputVolume: Float = 1
     var httpDataSink: ((HTTPAudioDataChunk) -> Void)?
     var sampleSink: ((AVAudioPCMBuffer) -> Void)?
@@ -73,6 +76,14 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
             }
         }
     }
+    /// Applies the user's speed/pitch without starting or pausing playback.
+    func applyUserPitchSpeed(rate: Float, pitchSemitones: Float) {
+        playbackRate = rate
+        self.pitchSemitones = pitchSemitones
+        player?.rate = rate
+        player?.pitch = pitchSemitones * 100
+    }
+
     var volume: Float {
         get { outputVolume }
         set {
@@ -116,6 +127,8 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
             outputFormat: format, httpDataSink: httpDataSink)
         self.player = player
         channelCount = format?.channelCount ?? 2
+        player.rate = playbackRate
+        player.pitch = pitchSemitones * 100
         player.volume = 0
         player.delegate = self
         autoMixEqualizer.attach(to: player)
@@ -202,7 +215,8 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         initialSeek = nil
         isSeeking = false
         wantsPlayback = false
-        playbackRate = 1
+        // playbackRate/pitchSemitones intentionally kept: they are the
+        // user's settings, reapplied by the player per track.
         error = nil
         startingID = nil
         resetAutoMixEqualizer()

@@ -34,6 +34,13 @@ open class AudioPlayer {
         set { rateNode.rate = newValue }
     }
 
+    /// Pitch shift in cents (100 cents = 1 semitone), independent of rate.
+    /// AVAudioUnitTimePitch range is -2400...2400.
+    public var pitch: Float {
+        get { rateNode.pitch }
+        set { rateNode.pitch = min(2400, max(-2400, newValue)) }
+    }
+
     /// The player's current state.
     public var state: AudioPlayerState {
         playerContext.state.value

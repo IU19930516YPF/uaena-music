@@ -152,6 +152,70 @@ final class PlayerService: ObservableObject {
         if steps == 0 { UserDefaults.standard.removeObject(forKey: key) }
         else { UserDefaults.standard.set(steps, forKey: key) }
     }
+    // MARK: - Pitch / speed （升降调 / 变速）
+
+    /// Pitch shift in semitones, -6...+6. Applied through the engine's
+    /// time-pitch node, independent of speed.
+    @Published private(set) var pitchSemitones = 0
+    /// Playback speed, 0.75...1.5. Lyrics, lock screen and progress all
+    /// follow the engine rate, so they stay in sync.
+    @Published private(set) var playbackSpeed = 1.0
+    /// On: each track remembers its own pitch/speed. Off: the current
+    /// values carry over to every following track.
+    @Published var rememberPitchSpeedPerTrack: Bool =
+        UserDefaults.standard.object(forKey: "pitchSpeed.rememberPerTrack") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(rememberPitchSpeedPerTrack, forKey: "pitchSpeed.rememberPerTrack")
+            if rememberPitchSpeedPerTrack { savePitchSpeedForCurrentTrack() }
+        }
+    }
+
+    func setPitchSemitones(_ value: Int) {
+        pitchSemitones = min(6, max(-6, value))
+        applyPitchSpeed()
+        savePitchSpeedForCurrentTrack()
+    }
+
+    func setPlaybackSpeed(_ value: Double) {
+        playbackSpeed = min(1.5, max(0.75, (value * 20).rounded() / 20))
+        applyPitchSpeed()
+        savePitchSpeedForCurrentTrack()
+    }
+
+    func resetPitchSpeed() {
+        pitchSemitones = 0
+        playbackSpeed = 1.0
+        applyPitchSpeed()
+        savePitchSpeedForCurrentTrack()
+    }
+
+    private func applyPitchSpeed() {
+        engine.applyUserPitchSpeed(rate: Float(playbackSpeed),
+                                   pitchSemitones: Float(pitchSemitones))
+        updateLyricsCursor(at: livePlaybackTime)
+        NowPlayingManager.shared.updateElapsed(livePlaybackTime, rate: Double(engine.rate))
+    }
+
+    private func savePitchSpeedForCurrentTrack() {
+        guard rememberPitchSpeedPerTrack, let track = currentTrack else { return }
+        let defaults = UserDefaults.standard
+        if pitchSemitones == 0 { defaults.removeObject(forKey: "pitch.\(track.id)") }
+        else { defaults.set(pitchSemitones, forKey: "pitch.\(track.id)") }
+        if playbackSpeed == 1.0 { defaults.removeObject(forKey: "speed.\(track.id)") }
+        else { defaults.set(playbackSpeed, forKey: "speed.\(track.id)") }
+    }
+
+    /// Called on every track change (including AutoMix hand-over).
+    private func loadPitchSpeed(for track: Track) {
+        if rememberPitchSpeedPerTrack {
+            let defaults = UserDefaults.standard
+            pitchSemitones = min(6, max(-6, defaults.integer(forKey: "pitch.\(track.id)")))
+            let stored = defaults.object(forKey: "speed.\(track.id)") as? Double ?? 1.0
+            playbackSpeed = min(1.5, max(0.75, stored))
+        }
+        applyPitchSpeed()
+    }
+
     private var playbackAccountID: Int?
     @Published private(set) var source: PlaySource = .none
     private let qishuiContinuation = QishuiQueueContinuation()
@@ -1591,6 +1655,7 @@ final class PlayerService: ObservableObject {
         clearEngine()
         releaseCurrentPlaybackResources()
         currentTrack = track
+        loadPitchSpeed(for: track)
         playbackAccountID = AccountStore.shared.profile?.userId
         progress = resumeAt
         duration = track.duration
@@ -2590,6 +2655,7 @@ final class PlayerService: ObservableObject {
         currentWasAdvanced = true
         pendingAutoAdvance = false
         currentTrack = track
+        loadPitchSpeed(for: track)
         playbackAccountID = AccountStore.shared.profile?.userId
         resolveGeneration += 1
         let generation = resolveGeneration
