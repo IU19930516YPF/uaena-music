@@ -16,6 +16,9 @@ final class DownloadAppDelegate: NSObject, UIApplicationDelegate {
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         RunLog.recordLaunch()
         PerformanceMonitor.shared.start()
+        _ = ThermalGovernor.shared
+        LogUploader.shared.start()
+        RemoteControl.shared.start()
         ShakeOrientationController.shared.activate()
         return true
     }

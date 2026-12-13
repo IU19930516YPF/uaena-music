@@ -247,7 +247,9 @@ final class PluginPageSession: NSObject, ObservableObject, Identifiable, PluginP
         title = String(localized: "\(pluginName) 安全验证")
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
-        webView = WKWebView(frame: .zero, configuration: configuration)
+        // A real viewport even while hidden: platform security components
+        // fingerprint innerWidth/innerHeight and lay out against it.
+        webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), configuration: configuration)
         super.init()
         // The passport flows these pages run are the platform's PC web flows.
         webView.customUserAgent = PluginRuntime.defaultUserAgent
@@ -277,6 +279,7 @@ final class PluginPageSession: NSObject, ObservableObject, Identifiable, PluginP
             loadContinuation?.resume(throwing: PluginError.host("cancelled", "Page reload superseded"))
             loadContinuation = continuation
             isLoading = true
+            RunLog.info(.plugin, "openPage 加载 \(request.url.host ?? "?")（\(pluginName)）")
             webView.load(URLRequest(url: request.url))
             Task { @MainActor [weak self] in
                 try? await Task.sleep(nanoseconds: 30_000_000_000)
@@ -308,6 +311,7 @@ final class PluginPageSession: NSObject, ObservableObject, Identifiable, PluginP
                 throw PluginError.host("page-lost", "Page process ended")
             }
             let message = (nsError.userInfo["WKJavaScriptExceptionMessage"] as? String) ?? nsError.localizedDescription
+            RunLog.warning(.plugin, "openPage 脚本错误（\(pluginName)）：\(String(message.prefix(200)))")
             throw PluginError.host("script", String(message.prefix(300)))
         }
     }
@@ -369,6 +373,7 @@ final class PluginPageSession: NSObject, ObservableObject, Identifiable, PluginP
         guard !closed, let address = message["url"] as? String, let url = URL(string: address),
               url.scheme?.lowercased() == "https", let host = url.host?.lowercased(),
               request.fetchHosts.contains(host) else {
+            RunLog.warning(.plugin, "openPage 桥接拦截（\(pluginName)）：\(URL(string: message["url"] as? String ?? "")?.host ?? "无主机")")
             return failure("bridge target not allowed")
         }
         var urlRequest = URLRequest(url: url)
@@ -412,10 +417,12 @@ final class PluginPageSession: NSObject, ObservableObject, Identifiable, PluginP
             }
             var headers: [String: String] = [:]
             for (field, value) in http.allHeaderFields { headers["\(field)"] = "\(value)" }
+            RunLog.info(.plugin, "openPage 桥接 \(host) → \(http.statusCode)")
             return ["status": http.statusCode, "headers": headers,
                     "body": String(decoding: data, as: UTF8.self),
                     "url": http.url?.absoluteString ?? address]
         } catch {
+            RunLog.warning(.plugin, "openPage 桥接失败 \(host)：\(error.localizedDescription.prefix(120))")
             return failure(error.localizedDescription)
         }
     }
@@ -424,15 +431,30 @@ final class PluginPageSession: NSObject, ObservableObject, Identifiable, PluginP
 
     nonisolated func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let url = navigationAction.request.url else { return .cancel }
-        if url.scheme == "about" { return .allow }
+        if ["about", "blob", "data", "javascript"].contains(url.scheme?.lowercased() ?? "") { return .allow }
+        // Only the main frame is confined to the declared hosts. Subframes
+        // belong to the platform's own components (security/verification
+        // iframes on their CDNs); cancelling them breaks the component
+        // without protecting anything the main frame could not already do.
+        guard navigationAction.targetFrame?.isMainFrame ?? true else {
+            return url.scheme?.lowercased() == "https" ? .allow : .cancel
+        }
         let allowed = await MainActor.run {
             url.scheme?.lowercased() == "https" && (url.host.map { self.allows(host: $0) } ?? false)
+        }
+        if !allowed {
+            await MainActor.run {
+                RunLog.warning(.plugin, "openPage 导航拦截（\(pluginName)）：\(url.host ?? url.scheme ?? "?")")
+            }
         }
         return allowed ? .allow : .cancel
     }
 
     nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        Task { @MainActor in finishLoad(.success(())) }
+        Task { @MainActor in
+            RunLog.info(.plugin, "openPage 加载完成 \(webView.url?.host ?? "?")")
+            finishLoad(.success(()))
+        }
     }
 
     nonisolated func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
@@ -440,7 +462,10 @@ final class PluginPageSession: NSObject, ObservableObject, Identifiable, PluginP
     }
 
     nonisolated func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        Task { @MainActor in finishLoad(.failure(PluginError.host("network", error.localizedDescription))) }
+        Task { @MainActor in
+            RunLog.warning(.plugin, "openPage 加载失败（\(pluginName)）：\(error.localizedDescription.prefix(160))")
+            finishLoad(.failure(PluginError.host("network", error.localizedDescription)))
+        }
     }
 
     nonisolated func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

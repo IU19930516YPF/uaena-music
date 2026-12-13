@@ -8,6 +8,7 @@ struct RunLogView: View {
     @State private var problemsOnly = false
     @State private var exportDocument: RunLogDocument?
     @State private var confirmsClear = false
+    @State private var logUploadEnabled = LogUploader.shared.isEnabled
 
     /// Rows shown at once; the copy and the exported file always hold the whole log.
     private static let shownLimit = 1500
@@ -50,6 +51,11 @@ struct RunLogView: View {
                         }
                     }
                     Toggle("仅显示警告与错误", isOn: $problemsOnly)
+                    Toggle("自动上报日志到后台", isOn: $logUploadEnabled)
+                        .onChange(of: logUploadEnabled) { value in
+                            LogUploader.shared.setEnabled(value)
+                            if value { Task { await LogUploader.shared.upload(reason: "手动开启") } }
+                        }
                 }
 
                 Section {

@@ -1,0 +1,60 @@
+name: Collect encrypted app logs
+
+# App 把加密日志块发到 ntfy 主题；这里定时收集密文块存进仓库 logs/，
+# 助理拉仓库用本机私钥解密。仓库里只有密文，无明文日志与凭据。
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: log-collect
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch new encrypted chunks from ntfy
+        run: |
+          python3 - <<'EOF'
+          import json, os, urllib.request
+          os.makedirs("logs", exist_ok=True)
+          seen_path = "logs/seen.json"
+          seen = set(json.load(open(seen_path))) if os.path.exists(seen_path) else set()
+          req = urllib.request.Request(
+              "https://ntfy.sh/uaena-music-log-7f3a/json?poll=1&since=2h",
+              headers={"User-Agent": "uaena-log-collect/1.0"})
+          new = []
+          with urllib.request.urlopen(req, timeout=60) as resp:
+              for line in resp:
+                  try:
+                      msg = json.loads(line)
+                  except ValueError:
+                      continue
+                  if msg.get("event") != "message" or msg.get("id") in seen:
+                      continue
+                  seen.add(msg["id"])
+                  new.append({"id": msg["id"], "time": msg.get("time"),
+                              "title": msg.get("title"), "message": msg.get("message", "")})
+          if new:
+              with open("logs/chunks.jsonl", "a", encoding="utf-8") as f:
+                  for item in new:
+                      f.write(json.dumps(item, ensure_ascii=False) + "\n")
+              json.dump(sorted(seen)[-5000:], open(seen_path, "w"))
+          print(f"new_chunks={len(new)}")
+          EOF
+      - name: Commit if changed
+        run: |
+          if [ -n "$(git status --porcelain logs/)" ]; then
+            git config user.name "uaena-log-collect"
+            git config user.email "actions@github.com"
+            git add logs/
+            git commit -m "logs: collect encrypted chunks"
+            git push
+          else
+            echo "no new chunks"
+          fi

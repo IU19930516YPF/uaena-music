@@ -16,6 +16,7 @@ struct NowPlayingFluidBackground: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var visibility = MainWindowVisibility.shared
+    @ObservedObject private var thermal = ThermalGovernor.shared
 
     private var allowsAnimation: Bool {
         #if os(iOS)
@@ -33,7 +34,8 @@ struct NowPlayingFluidBackground: View {
 
     var body: some View {
         FluidBackgroundSurface(artwork: artwork, artworkKey: artworkKey, colors: colors,
-            running: playing && !reduceMotion && allowsAnimation && visibility.isVisible,
+            running: playing && !reduceMotion && allowsAnimation && visibility.isVisible && thermal.fluidFrameRate > 0,
+            frameRate: max(thermal.fluidFrameRate, 1),
             dark: colorScheme == .dark, increasedContrast: contrast == .increased,
             reduceMotion: reduceMotion)
             .allowsHitTesting(false)
@@ -50,6 +52,7 @@ private struct FluidBackgroundSurface: PlatformViewRepresentable {
     let dark: Bool
     let increasedContrast: Bool
     let reduceMotion: Bool
+    var frameRate: Int = 30
 
     #if os(macOS)
     func makeNSView(context: Context) -> FluidBackgroundNativeView { makeView() }
@@ -67,7 +70,7 @@ private struct FluidBackgroundSurface: PlatformViewRepresentable {
 
     private func update(_ view: FluidBackgroundNativeView) {
         view.update(artwork: artwork, artworkKey: artworkKey, colors: colors, running: running, dark: dark,
-                    increasedContrast: increasedContrast, reduceMotion: reduceMotion)
+                    increasedContrast: increasedContrast, reduceMotion: reduceMotion, frameRate: frameRate)
     }
 }
 
@@ -588,6 +591,7 @@ final class FluidBackgroundNativeView: PlatformView {
     private var dark: Float = 0
     private var targetDark: Float = 0
     private var increasedContrast = false
+    private var frameRate = 30
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -657,7 +661,8 @@ final class FluidBackgroundNativeView: PlatformView {
     #endif
 
     func update(artwork: PlatformImage?, artworkKey: String? = nil, colors: ArtworkColors, running: Bool,
-                dark: Bool, increasedContrast: Bool, reduceMotion: Bool) {
+                dark: Bool, increasedContrast: Bool, reduceMotion: Bool, frameRate: Int = 30) {
+        if frameRate != self.frameRate { self.frameRate = frameRate; link?.invalidate(); link = nil; lastTime = nil }
         let redraw = self.running != running || self.increasedContrast != increasedContrast
             || self.reducedMotion != reduceMotion || (reduceMotion && targetDark != (dark ? 1 : 0))
         self.running = running
@@ -716,7 +721,7 @@ final class FluidBackgroundNativeView: PlatformView {
         if surface?.frame != bounds { surface?.frame = bounds }
         CATransaction.commit()
         guard let surface, bounds.width > 0, bounds.height > 0 else { return }
-        let limit: CGFloat = ProcessInfo.processInfo.isLowPowerModeEnabled ? 640 : 960
+        let limit: CGFloat = ThermalGovernor.shared.level >= 2 ? 480 : (ProcessInfo.processInfo.isLowPowerModeEnabled ? 640 : 960)
         let fit = min(1, limit / max(bounds.width, bounds.height))
         let size = CGSize(width: max(1, (bounds.width * fit).rounded()),
                           height: max(1, (bounds.height * fit).rounded()))
@@ -753,10 +758,10 @@ final class FluidBackgroundNativeView: PlatformView {
         guard link == nil else { return }
         #if os(macOS)
         let display = displayLink(target: target, selector: #selector(FluidBackgroundLinkTarget.step(_:)))
-        display.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
+        display.preferredFrameRateRange = CAFrameRateRange(minimum: Float(min(20, frameRate)), maximum: Float(frameRate), preferred: Float(frameRate))
         #else
         let display = CADisplayLink(target: target, selector: #selector(FluidBackgroundLinkTarget.step(_:)))
-        display.preferredFramesPerSecond = 30
+        display.preferredFramesPerSecond = frameRate
         #endif
         display.add(to: .main, forMode: .common)
         link = display
@@ -766,7 +771,7 @@ final class FluidBackgroundNativeView: PlatformView {
         FrameMeter.record("动态背景", link: display)
         let now = CACurrentMediaTime()
         guard let lastTime else { self.lastTime = now; return }
-        guard now - lastTime >= 1.0 / 32 else { return }
+        guard now - lastTime >= 1.0 / Double(frameRate + 2) else { return }
         let delta = min(now - lastTime, 0.1)
         self.lastTime = now
         dark += (targetDark - dark) * Float(1 - exp(-delta / 0.25))

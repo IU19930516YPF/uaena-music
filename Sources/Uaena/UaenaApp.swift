@@ -119,6 +119,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Self.shared = self
         RunLog.recordLaunch()
         PerformanceMonitor.shared.start()
+        _ = ThermalGovernor.shared
+        LogUploader.shared.start()
+        RemoteControl.shared.start()
         // Drive NSApp.appearance from the setting so the NATIVE window chrome
         // (both main and Settings window titlebars/forms) tracks it. SwiftUI's
         // `.preferredColorScheme` alone doesn't reliably revert the native

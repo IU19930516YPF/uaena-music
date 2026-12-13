@@ -596,6 +596,33 @@ final class PluginRuntime: @unchecked Sendable {
 
     // MARK: Async host functions
 
+    /// Converts a host result to a JS value. Primitives (Bool/number/string)
+    /// must not go through `JSValue(object:)`: a Swift Bool boxed in `Any`
+    /// is not an NSNumber object there and JavaScriptCore throws
+    /// "Cannot convert primitive to NSDictionary" — which is how the Qishui
+    /// page bootstrap (`return true`) failed in 0.6.8.
+    private static func jsValue(from value: Any, in context: JSContext) -> JSValue {
+        switch value {
+        case let number as NSNumber:
+            // __NSCFBoolean is an NSNumber; keep booleans boolean and
+            // numbers numeric (a status of 1 must not become `true`).
+            if CFGetTypeID(number) == CFBooleanGetTypeID() {
+                return JSValue(bool: number.boolValue, in: context)
+            }
+            return JSValue(double: number.doubleValue, in: context)
+        case let bool as Bool: return JSValue(bool: bool, in: context)
+        case let string as String: return JSValue(object: string, in: context)
+        case is NSNull: return JSValue(nullIn: context)
+        case let array as [Any]:
+            return JSValue(object: array.map { jsValue(from: $0, in: context) }, in: context)
+        case let dict as [String: Any]:
+            var object: [String: Any] = [:]
+            for (key, element) in dict { object[key] = jsValue(from: element, in: context) }
+            return JSValue(object: object, in: context)
+        default: return JSValue(object: value, in: context)
+        }
+    }
+
     private func handleAsync(_ name: String, _ id: Int, _ args: [JSValue], _ context: JSContext) {
         let settle: @Sendable (Result<Any, PluginError>) -> Void = { [weak self] result in
             self?.queue.async { [weak self] in
@@ -605,7 +632,7 @@ final class PluginRuntime: @unchecked Sendable {
                 case .success(let value):
                     let jsValue: JSValue
                     if let response = value as? NetResponse { jsValue = response.value(in: context) }
-                    else { jsValue = JSValue(object: value, in: context) }
+                    else { jsValue = Self.jsValue(from: value, in: context) }
                     function.call(withArguments: [id, true, jsValue as Any])
                 case .failure(let error):
                     function.call(withArguments: [id, false, ["code": error.code, "message": error.message]])
@@ -619,7 +646,7 @@ final class PluginRuntime: @unchecked Sendable {
                 try requirePermission("net")
                 let request = try netRequest(args.first)
                 let body: Data? = args.count > 1 && !args[1].isNull && !args[1].isUndefined ? JSBytes.data(args[1]) : nil
-                let options = args.first?.toDictionary() as? [String: Any] ?? [:]
+                let options = (args.first?.isObject == true ? args.first?.toDictionary() : nil) as? [String: Any] ?? [:]
                 let redirect = RedirectControl.Mode(rawValue: options["redirect"] as? String ?? "") ?? .follow
                 let useCookies = options["cookies"] as? Bool ?? true
                 Task { [weak self] in
@@ -629,7 +656,7 @@ final class PluginRuntime: @unchecked Sendable {
             case "net.upload":
                 try requirePermission("net")
                 var request = try netRequest(args.first)
-                let options = args.first?.toDictionary() as? [String: Any] ?? [:]
+                let options = (args.first?.isObject == true ? args.first?.toDictionary() : nil) as? [String: Any] ?? [:]
                 guard let handle = options["file"] as? String, let file = files[handle] else {
                     throw HostFailure("invalid-argument", "Unknown file handle")
                 }
@@ -685,7 +712,7 @@ final class PluginRuntime: @unchecked Sendable {
                 }
             case "ui.webSession":
                 try requirePermission("ui.web")
-                let options = args.first?.toDictionary() as? [String: Any] ?? [:]
+                let options = (args.first?.isObject == true ? args.first?.toDictionary() : nil) as? [String: Any] ?? [:]
                 guard let address = options["url"] as? String, let url = URL(string: address), url.scheme?.hasPrefix("http") == true else {
                     throw HostFailure("invalid-argument", "openWebSession needs an http(s) url")
                 }
@@ -705,7 +732,7 @@ final class PluginRuntime: @unchecked Sendable {
                 }
             case "ui.page.open":
                 try requirePermission("ui.web")
-                let options = args.first?.toDictionary() as? [String: Any] ?? [:]
+                let options = (args.first?.isObject == true ? args.first?.toDictionary() : nil) as? [String: Any] ?? [:]
                 guard let address = options["url"] as? String, let url = URL(string: address),
                       url.scheme?.lowercased() == "https", let host = url.host, manifest.allows(host: host) else {
                     throw HostFailure("invalid-argument", "openPage needs an https url on a declared host")
@@ -750,12 +777,12 @@ final class PluginRuntime: @unchecked Sendable {
                 let script = args.count > 1 ? args[1].toString() : nil
                 var evaluateArguments: [String: Any] = [:]
                 if name == "ui.page.evaluate", args.count > 2,
-                   let raw = args[2].toDictionary() as? [String: Any],
+                   let raw = (args[2].isObject ? args[2].toDictionary() : nil) as? [String: Any],
                    let data = try? JSONSerialization.data(withJSONObject: raw),
                    let clean = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
                     evaluateArguments = clean
                 }
-                let title = (args.count > 1 ? args[1].toDictionary() as? [String: Any] : nil)?["title"] as? String
+                let title = (args.count > 1 && args[1].isObject ? args[1].toDictionary() as? [String: Any] : nil)?["title"] as? String
                 Task { @MainActor in
                     do {
                         switch name {

@@ -128,7 +128,11 @@ public final class PerformanceMonitor {
 
     // MARK: - Sampling
 
+    private var tickCount = 0
     private func tick() {
+        // 控温：后台或严重发热时采样间隔翻倍（30s → 60s）。
+        tickCount += 1
+        if (!foreground || ThermalGovernor.shared.level >= 2) && tickCount % 2 == 1 { return }
         guard let delta = sample() else { return }
         window.add(delta)
         alertIfBusy(delta)

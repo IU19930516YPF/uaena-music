@@ -248,7 +248,8 @@ final class AutoMixPlaybackCoordinator {
     private func analysis(configuration: AutoMixConfiguration, outgoing: Track, outgoingSource: PlaybackSource,
                           outgoingSourceIsLocal: Bool, outgoingDuration: TimeInterval,
                           incoming: Track, incomingSource: AutoMixIncomingSource) async -> AutoMixPairAnalysis? {
-        guard configuration.mode == .smart,
+        // 控温：严重发热时跳过智能分析，走普通交叉淡化。
+        guard configuration.mode == .smart, !ThermalGovernor.shared.skipsSmartAnalysis,
               configuration.analyzesStreamingTracks || (outgoingSourceIsLocal && incomingSource.isLocal) else {
             return nil
         }

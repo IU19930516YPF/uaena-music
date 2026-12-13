@@ -85,6 +85,14 @@ final class AudioSpectrum {
         set { samplingEnabled.withLock { $0 = newValue } }
     }
 
+    /// Thermal stride (ThermalGovernor): analyze one FFT per this many hops.
+    /// Int.max pauses analysis while critical.
+    private nonisolated static let strideLock = OSAllocatedUnfairLock(initialState: 1)
+    nonisolated static var fftStride: Int {
+        get { strideLock.withLock { $0 } }
+        set { strideLock.withLock { $0 = max(1, newValue) } }
+    }
+
     /// An isolated analyzer for a deck whose audio is not yet the displayed track
     /// (for example an AutoMix standby deck). Feed buffers into `sink` without
     /// disturbing the currently playing track, then hand the UI over via
@@ -492,7 +500,7 @@ private final class SpectrumStore: @unchecked Sendable {
             frame += count
             if ringFill == n {
                 if AudioSpectrum.isSamplingEnabled {
-                    let hopMultiplier = sampleRate > 60_000 ? max(1, Int((sampleRate / 48_000).rounded())) : 1
+                    let hopMultiplier = (sampleRate > 60_000 ? max(1, Int((sampleRate / 48_000).rounded())) : 1) * AudioSpectrum.fftStride
                     hopCounter += 1
                     if hopCounter >= hopMultiplier {
                         analyze(blockFrames: (n / 2) * hopCounter)
