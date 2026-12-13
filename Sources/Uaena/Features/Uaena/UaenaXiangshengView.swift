@@ -32,8 +32,6 @@ private struct UaenaXiangshengTrack: Identifiable, Hashable {
 // MARK: - 公开接口
 
 private enum UaenaXimalayaAPI {
-    private static let userAgent =
-        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15"
 
     /// 双关键词合并去重，再严格过滤只留郭德纲 / 于谦。
     static func fetchAlbums(page: Int, keyword: String?) async throws -> [UaenaXiangshengAlbum] {
@@ -121,13 +119,8 @@ private enum UaenaXimalayaAPI {
     }
 
     private static func getJSON(_ url: URL) async throws -> [String: Any] {
-        var request = URLRequest(url: url)
-        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        let (data, _) = try await URLSession.shared.data(for: request)
-        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw URLError(.cannotParseResponse)
-        }
-        return root
+        // 官方接口 + 登录态（已登录时带 Cookie，付费按账号权益）。
+        try await UaenaXimalayaAccount.shared.officialJSON(url)
     }
 
     /// 接口常返回 http:// 或 // 开头地址，统一升级为 https 满足 ATS。
@@ -198,6 +191,9 @@ struct UaenaXiangshengView: View {
                                 .foregroundStyle(.secondary)
                                 .padding(.top, 60)
                         }
+                        UaenaXimalayaAccountRow()
+                            .padding(12)
+                            .modifier(UaenaXiangshengGlassCard())
                         ForEach(albums) { album in
                             NavigationLink {
                                 UaenaXiangshengTracksView(album: album, player: player)
@@ -214,7 +210,7 @@ struct UaenaXiangshengView: View {
                                 .font(.system(size: 15))
                                 .padding(.vertical, 8)
                         }
-                        Text("数据与播放源来自喜马拉雅公开接口，只收郭德纲、于谦的相声；付费内容不提供播放。")
+                        Text("数据与播放源来自喜马拉雅官方接口，只收郭德纲、于谦的相声；登录后付费专辑按账号权益播放。")
                             .font(.system(size: 13))
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -422,8 +418,8 @@ private struct UaenaXiangshengTracksView: View {
     }
 
     private func trackMeta(_ track: UaenaXiangshengTrack) -> String {
-        let paid = track.isPaid ? " · 付费"
-            : (track.playURL == nil ? " · 暂无免费地址" : "")
+        let paid = track.isPaid ? (track.playURL == nil ? " · 付费" : " · 付费可播")
+            : (track.playURL == nil ? " · 暂无地址" : "")
         return "\(uaenaXiangshengFormatDuration(track.duration))"
             + " · 播放 \(uaenaXiangshengFormatCount(track.playCount))\(paid)"
     }
@@ -434,14 +430,16 @@ private struct UaenaXiangshengTracksView: View {
             player.togglePlayPause()
             return
         }
-        guard !track.isPaid, track.playURL != nil else {
+        guard track.playURL != nil else {
             alertMessage = track.isPaid
-                ? "这是付费内容，本页不绕过付费，请在喜马拉雅官方 App 内收听。"
-                : "接口没有给出免费播放地址，换一集试试。"
+                ? (UaenaXimalayaAccount.shared.isLoggedIn
+                    ? "官方接口未按当前账号权益给出播放地址，可能未购买该专辑。"
+                    : "这是付费内容，登录喜马拉雅后按账号权益播放。")
+                : "官方接口没有给出播放地址，换一集试试。"
             return
         }
         // 与音乐共用同一个播放器/队列/迷你条/播放页。
-        let queue = tracks.filter { !$0.isPaid && $0.playURL != nil }.map { item in
+        let queue = tracks.filter { $0.playURL != nil }.map { item in
             Track(id: Int(item.id % 2_000_000_000), name: item.title,
                   artist: "郭德纲 于谦", albumName: album.title, cover: album.cover,
                   duration: item.duration, directURL: item.playURL ?? "")
