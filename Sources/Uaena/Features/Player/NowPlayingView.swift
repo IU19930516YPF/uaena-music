@@ -777,6 +777,22 @@ struct NowPlayingView: View {
             }
             .fixedSize(horizontal: true, vertical: false)
         }
+        .sheet(isPresented: $showKaraoke) {
+            NavigationStack {
+                UaenaKaraokeView()
+                    .toolbar { ToolbarItem(placement: .cancellationAction) {
+                        Button("完成") { showKaraoke = false }
+                    } }
+            }
+        }
+        .sheet(isPresented: $showEqualizer) {
+            NavigationStack {
+                UaenaEqualizerView()
+                    .toolbar { ToolbarItem(placement: .cancellationAction) {
+                        Button("完成") { showEqualizer = false }
+                    } }
+            }
+        }
     }
 
     #endif
@@ -1500,22 +1516,6 @@ private struct NowPlayingTrackInfoRow: View {
         .sheet(isPresented: $showAddToPlaylist) {
             if let track = player.currentTrack {
                 AddToPlaylistSheet(track: track)
-            }
-        }
-        .sheet(isPresented: $showKaraoke) {
-            NavigationStack {
-                UaenaKaraokeView()
-                    .toolbar { ToolbarItem(placement: .cancellationAction) {
-                        Button("完成") { showKaraoke = false }
-                    } }
-            }
-        }
-        .sheet(isPresented: $showEqualizer) {
-            NavigationStack {
-                UaenaEqualizerView()
-                    .toolbar { ToolbarItem(placement: .cancellationAction) {
-                        Button("完成") { showEqualizer = false }
-                    } }
             }
         }
     }

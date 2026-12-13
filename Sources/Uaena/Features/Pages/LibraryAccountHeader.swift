@@ -300,10 +300,10 @@ private struct LibraryAvatarStack: View {
         }) { placeholder(entry) }
     }
 
-    private func placeholder(_ entry: Entry) -> some View {
+    private func placeholder(_ entry: Entry? = nil) -> some View {
         ZStack {
             Rectangle().fill(Theme.accent.opacity(0.18))
-            Text(String(entry.nickname.prefix(1)))
+            Text(String(entry?.nickname.prefix(1) ?? "U"))
                 .font(.system(size: side * 0.38, weight: .semibold))
                 .foregroundStyle(Theme.accent)
         }
