@@ -1,9 +1,9 @@
 # Codemagic parallel build for Uaena Music iOS IPA (unsigned).
 # Owner approved 2026-12-14 as a second channel while GitHub macOS
 # runners queue. Same build as .github/workflows/ios-ipa.yml:
-# unsigned Release build, VERSION 0.6.12 / BUILD 114.
+# unsigned Release build, VERSION 0.6.13 / BUILD 115.
 # Free tier, no signing identities, no publishing from here —
-# the IPA artifact is taken back and published as GitHub Release v0.6.12.
+# the IPA artifact is taken back and published as GitHub Release v0.6.13.
 workflows:
   uaena-ios-ipa:
     name: Uaena iOS IPA (unsigned)
@@ -12,8 +12,8 @@ workflows:
     environment:
       xcode: latest
       vars:
-        VERSION: "0.6.12"
-        BUILD_NUMBER: "114"
+        VERSION: "0.6.13"
+        BUILD_NUMBER: "115"
     triggering:
       events:
         - push
@@ -22,23 +22,41 @@ workflows:
           include: true
       cancel_previous_builds: true
     scripts:
-      - name: Select Xcode (26.3 preferred, newest 26.x, else newest available)
+      - name: Select Xcode (probe versions, prefer 26.x incl. Xcode.app)
         script: |
-          # Codemagic instances name Xcode with hyphens (Xcode-27.2.app)
-          # and may carry no 26.x at all (first build 2026-12-14 failed
-          # here: only Xcode-27.2.app + Xcode.app present). Prefer the
-          # pinned 26.3 in either naming, then newest 26.x, then the
-          # newest Xcode present so the build can proceed and surface
-          # any real compatibility errors instead of dying on selection.
-          pick() { ls -d "$@" 2>/dev/null | sort -V | tail -1; }
-          XCODE_APP=""
-          for cand in /Applications/Xcode_26.3.app /Applications/Xcode-26.3.app; do
-            [ -d "$cand" ] && XCODE_APP="$cand" && break
+          # 0.6.12 built here with Xcode 27.2 / iOS 27.2 SDK crashed on
+          # tap-to-play on the owner's iOS 18.7.2 phone, while every
+          # GitHub-built (Xcode 26.3 / iOS 26.2 SDK) build played fine.
+          # So: probe every Xcode on the instance (Codemagic uses hyphen
+          # naming, and plain Xcode.app may be a 26.x), prefer the newest
+          # 26.x, and only fall back to a newer Xcode with a loud warning
+          # (such an IPA is a compile check, not a publish candidate).
+          version_of() {
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' \
+              "$1/Contents/Info.plist" 2>/dev/null || echo "0"
+          }
+          XCODE_APP=""; XCODE_VER="0"; FALLBACK_APP=""; FALLBACK_VER="0"
+          for cand in /Applications/Xcode.app /Applications/Xcode-*.app /Applications/Xcode_*.app; do
+            [ -d "$cand" ] || continue
+            ver=$(version_of "$cand")
+            echo "found $cand version $ver"
+            case "$ver" in
+              26.*)
+                if [ "$(printf '%s\n%s\n' "$XCODE_VER" "$ver" | sort -V | tail -1)" = "$ver" ]; then
+                  XCODE_APP="$cand"; XCODE_VER="$ver"
+                fi ;;
+              *)
+                if [ "$(printf '%s\n%s\n' "$FALLBACK_VER" "$ver" | sort -V | tail -1)" = "$ver" ]; then
+                  FALLBACK_APP="$cand"; FALLBACK_VER="$ver"
+                fi ;;
+            esac
           done
-          [ -n "$XCODE_APP" ] || XCODE_APP=$(pick /Applications/Xcode_26*.app /Applications/Xcode-26*.app)
-          [ -n "$XCODE_APP" ] || XCODE_APP=$(pick /Applications/Xcode-*.app /Applications/Xcode_*.app)
-          [ -n "$XCODE_APP" ] || XCODE_APP=/Applications/Xcode.app
+          if [ -z "$XCODE_APP" ]; then
+            echo "WARNING: no Xcode 26.x on this instance; using $FALLBACK_APP ($FALLBACK_VER). IPA is compile-check only, do not publish." >&2
+            XCODE_APP="$FALLBACK_APP"; XCODE_VER="$FALLBACK_VER"
+          fi
           [ -d "$XCODE_APP" ] || { echo "No Xcode found on this instance" >&2; ls /Applications | grep -i xcode >&2; exit 1; }
+          echo "selected $XCODE_APP version $XCODE_VER"
           export DEVELOPER_DIR="$XCODE_APP/Contents/Developer"
           echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> $CM_ENV
           echo "Using $DEVELOPER_DIR"
@@ -60,4 +78,4 @@ workflows:
           (cd "$CM_BUILD_DIR/payload" && zip -qry "$CM_BUILD_DIR/dist/Uaena-iOS-$VERSION.ipa" Payload)
           ls -la dist/
     artifacts:
-      - dist/Uaena-iOS-0.6.12.ipa
+      - dist/Uaena-iOS-0.6.13.ipa

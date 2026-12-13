@@ -140,10 +140,10 @@ struct UaenaGlassModifier<S: Shape>: ViewModifier {
                         // 材质层：96% 透明时只剩约 18% 强度，背景图
                         // 基本原样透出；透明度调低才逐渐磨砂。
                         shape.fill(.ultraThinMaterial)
-                            .opacity(1 - t * 0.78)
+                            .opacity(1 - t * 0.92)
                         // tint 面：给玻璃一点体感，不糊成实心卡。
                         shape.fill((dark ? Color.black : Color.white)
-                            .opacity((1 - t) * 0.32 + 0.05))
+                            .opacity((1 - t) * 0.20 + 0.02))
                         shape.fill(LinearGradient(
                             colors: [.white.opacity(dark ? 0.07 : 0.18),
                                      .white.opacity(0.01),

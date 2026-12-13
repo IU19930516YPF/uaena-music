@@ -23,11 +23,11 @@ struct UaenaBackgroundParams: Equatable {
     var blur: Double
     /// 背景暗化/压白强度，保文字对比度。
     var dim: Double
-    /// 玻璃透明度，默认 0.96（96%），滑杆步进 2%。
+    /// 玻璃透明度，默认 0.98（98% 高透明，机主 2026-12-14 反馈再提高），滑杆步进 2%。
     var glassTransparency: Double
 
     static let `default` = UaenaBackgroundParams(
-        opacity: 0.85, blur: 0.35, dim: 0.18, glassTransparency: 0.96)
+        opacity: 0.85, blur: 0.35, dim: 0.18, glassTransparency: 0.98)
 
     /// 刚选完图时的推荐值：图基本原样、轻模糊、轻暗化。
     static func picked(glassTransparency: Double) -> UaenaBackgroundParams {
@@ -95,6 +95,18 @@ final class UaenaBackgroundStore: ObservableObject {
             if let dict = defaults.dictionary(forKey: key) as? [String: Double] {
                 paramsByKey[pageKey] = UaenaBackgroundParams(
                     dictionary: dict, fallback: .default)
+            }
+        }
+        // 0.6.13: owner asked for visibly higher transparency by default,
+        // not via the slider. One-time bump of stored values at or below
+        // the old 96% default to 98%; later slider choices are kept.
+        if !defaults.bool(forKey: "uaena.glassTransparencyBump.v2") {
+            defaults.set(true, forKey: "uaena.glassTransparencyBump.v2")
+            for (pageKey, params) in paramsByKey where params.glassTransparency <= 0.96 {
+                var bumped = params
+                bumped.glassTransparency = 0.98
+                paramsByKey[pageKey] = bumped
+                defaults.set(bumped.dictionary, forKey: Self.paramsPrefix + pageKey)
             }
         }
     }

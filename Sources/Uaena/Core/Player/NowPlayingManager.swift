@@ -242,6 +242,9 @@ final class NowPlayingManager {
     }
 
     func updateElapsed(_ elapsed: TimeInterval, rate: Double) {
+        // Tap-to-play applies pitch/speed before metadata exists; writing
+        // an elapsed-only dict then would clobber the system surface.
+        guard !info.isEmpty else { return }
         info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = elapsed
         info[MPNowPlayingInfoPropertyPlaybackRate] = rate
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info

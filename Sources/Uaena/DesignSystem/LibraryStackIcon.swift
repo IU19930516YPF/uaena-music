@@ -151,10 +151,10 @@ struct XiangshengFanIcon: View {
             let w = size.width, h = size.height
             // Thin strokes and few ribs: at tab-bar size thick dense ribs
             // merge into a solid semicircle (owner screenshot 2026-12-14).
-            let lw = max(1.5, w * 0.065)
+            let lw = max(1.6, w * 0.072)
             let style = StrokeStyle(lineWidth: lw, lineCap: .round, lineJoin: .round)
-            let pivot = CGPoint(x: w * 0.5, y: h * 0.90)
-            let radius = min(w * 0.46, h * 0.82)
+            let pivot = CGPoint(x: w * 0.5, y: h * 0.96)
+            let radius = min(w * 0.50, h * 0.94)
             // 扇面外弧（上半圆）
             var arc = Path()
             arc.addArc(center: pivot, radius: radius,
@@ -193,7 +193,7 @@ extension XiangshengFanIcon {
     @MainActor static let tabBarImage: UIImage = {
         let renderer = ImageRenderer(
             content: XiangshengFanIcon().foregroundStyle(Color.black)
-                .frame(width: 30, height: 30))
+                .frame(width: 34, height: 34))
         renderer.scale = 3
         return (renderer.uiImage ?? UIImage()).withRenderingMode(.alwaysTemplate)
     }()

@@ -180,7 +180,7 @@ struct TabBarItemLabel: View {
                 if icon == NavigationSymbol.library {
                     LibraryStackIcon().frame(width: metrics.libraryIconSize, height: metrics.libraryIconSize)
                 } else if icon == NavigationSymbol.xiangsheng {
-                    XiangshengFanIcon().frame(width: metrics.iconSize * 1.15, height: metrics.iconSize * 1.15)
+                    XiangshengFanIcon().frame(width: metrics.iconSize * 1.38, height: metrics.iconSize * 1.38)
                 } else {
                     Image(systemName: icon)
                         .font(.system(size: metrics.iconSize, weight: .semibold))
