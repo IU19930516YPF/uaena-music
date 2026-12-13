@@ -77,3 +77,4 @@
 - 底部滑动合并真机仍没有，查根因：原生 tabViewBottomAccessory/tabBarMinimizeBehavior(.onScrollDown) 已编进包（Xcode 26.3 / Swift 6.2、部署目标 iOS 16、#available(iOS 26) 分支、迷你条确为 accessory），但页面为 NavigationStack+自定义背景层，系统找不到可驱动 minimize 的滚动视图，真机滑动不收缩。
 - 改自绘实现（全 iPhone 版本一致，不再走原生 TabView）：customTabInterface 监听纵向滚动手势，向上滑（看下方内容）时迷你条与底栏弹簧动画合并为一排——左当前 tab 圆钮、中迷你条胶囊、右音乐库圆钮，高透明液态玻璃；向下滑或松手静止约 1.1 秒后分开恢复迷你条+四 tab 底栏。点圆钮展开并切 tab/回顶。
 - 五插件+20 音源预置不变；旧 uaena-music 仓不动；coda-build 保持公开待用户确认后转私密。
+- 0.6.7 追加：合并态按预览图为单个高透明胶囊内含左右圆钮；折扇再放大一档线条加粗；相声大标题被系统搜索框遮挡，改页内搜索框、标题完整显示；喜马拉雅账号搬到设置账号管理与五平台同列（头像/昵称/退出），相声页顶部登录行去掉，已登录状态保留。

@@ -193,9 +193,20 @@ struct UaenaXiangshengView: View {
                                 .foregroundStyle(.secondary)
                                 .padding(.top, 60)
                         }
-                        UaenaXimalayaAccountRow()
-                            .padding(12)
-                            .modifier(UaenaXiangshengGlassCard())
+                        HStack(spacing: 8) {
+                            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                            TextField("搜专辑（仍只显示郭德纲于谦）", text: $searchText)
+                                .textFieldStyle(.plain)
+                                .submitLabel(.search)
+                                .onSubmit { applySearch() }
+                            if !searchText.isEmpty {
+                                Button { searchText = ""; applySearch() } label: {
+                                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                                }.buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal, 14).padding(.vertical, 11)
+                        .modifier(UaenaXiangshengGlassCard())
                         ForEach(albums) { album in
                             NavigationLink {
                                 UaenaXiangshengTracksView(album: album, player: player)
@@ -230,8 +241,6 @@ struct UaenaXiangshengView: View {
             }
             .appTabRootNavigationTitle("郭德纲于谦相声")
             .compatHiddenToolbarBackground()
-            .searchable(text: $searchText, prompt: "搜专辑（仍只显示郭德纲于谦）")
-            .onSubmit(of: .search) { applySearch() }
             .onChange(of: searchText) { newValue in
                 if newValue.isEmpty, activeKeyword != nil { applySearch() }
             }

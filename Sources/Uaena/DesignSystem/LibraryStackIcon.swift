@@ -149,7 +149,7 @@ struct XiangshengFanIcon: View {
     var body: some View {
         Canvas { context, size in
             let w = size.width, h = size.height
-            let lw = max(1.8, w * 0.09)
+            let lw = max(2.4, w * 0.13)
             let style = StrokeStyle(lineWidth: lw, lineCap: .round, lineJoin: .round)
             let pivot = CGPoint(x: w * 0.5, y: h * 0.92)
             let radius = min(w * 0.50, h * 0.86)
@@ -167,7 +167,7 @@ struct XiangshengFanIcon: View {
                 rib.move(to: pivot)
                 rib.addLine(to: end)
                 context.stroke(rib, with: .foreground,
-                               style: StrokeStyle(lineWidth: lw * 0.8, lineCap: .round))
+                               style: StrokeStyle(lineWidth: lw * 0.9, lineCap: .round))
             }
             // 扇柄圆点
             let dot = radius * 0.20
@@ -185,7 +185,7 @@ extension XiangshengFanIcon {
     @MainActor static let tabBarImage: UIImage = {
         let renderer = ImageRenderer(
             content: XiangshengFanIcon().foregroundStyle(Color.black)
-                .frame(width: 30, height: 30))
+                .frame(width: 34, height: 34))
         renderer.scale = 3
         return (renderer.uiImage ?? UIImage()).withRenderingMode(.alwaysTemplate)
     }()

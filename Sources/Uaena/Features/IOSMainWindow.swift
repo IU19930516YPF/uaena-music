@@ -1194,13 +1194,15 @@ public struct IOSMainWindow: View {
 
     /// 滑动合并态：左当前 tab 圆钮 + 中迷你条胶囊 + 右音乐库圆钮，高透明玻璃。
     private var mergedBottomBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             chromeCircleButton(tab: selectedTab)
-            IOSMiniPlayerBar(presentation: .compactOverlay)
-                .frame(height: 52)
+            IOSMiniPlayerBar(presentation: .bottomAccessory)
+                .frame(maxWidth: .infinity)
                 .nowPlayingTransitionSource(in: nowPlayingTransition)
             chromeCircleButton(tab: .library)
         }
+        .padding(5)
+        .modifier(FloatingGlassSurface(shape: Capsule(), interactive: true))
         .padding(.horizontal, Theme.Layout.FloatingChrome.horizontalMargin)
     }
 
@@ -1212,12 +1214,12 @@ public struct IOSMainWindow: View {
         } label: {
             TabBarItemLabel(title: nil, icon: item.icon, isSelected: tab == selectedTab,
                             metrics: .init(iconSize: 24, libraryIconSize: 27, titleSize: 10, spacing: 0))
-                .frame(width: 52, height: 52)
+                .frame(width: 48, height: 48)
+                .background(Circle().fill(Color.primary.opacity(0.08)))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(item.title))
-        .modifier(FloatingGlassSurface(shape: Circle(), interactive: true))
     }
 
     private var chromeMergeGesture: some Gesture {

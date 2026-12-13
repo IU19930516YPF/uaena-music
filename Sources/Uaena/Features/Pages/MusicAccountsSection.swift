@@ -72,6 +72,15 @@ struct MusicAccountsSection: View {
                     .deleteDisabled(true)
                     .disabled(manager.isSwitching)
             }
+            // 喜马拉雅与五平台同列账号管理（相声页顶部不再放登录行）。
+            UaenaXimalayaAccountRow()
+                .padding(.horizontal, 16).padding(.vertical, 12)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .listRowInsets(Self.cardInsets)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .moveDisabled(true)
+                .deleteDisabled(true)
             #if os(iOS)
             .onMove { offsets, destination in
                 var entries = AccountCardEntry.all
