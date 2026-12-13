@@ -41,3 +41,5 @@
 未修（台账）：音效均衡未接引擎（页面已标注）、识曲缺 ShazamKit entitlement 真机降级、相声分页竞态、插件预置权限确认纵深、汽水签名明文HTTP、19音源第三方解析。
 未真机验证：全部真机行为待用户装机（插件可见可播、首页红卡、相声共用播放、K歌进出、背景全局、开屏四主题、新图标）。
 图标：按 rehugme.com/uaena-logo 第一图形态高清重绘（青柠绿爱心轮廓+淡紫丝带环扣+米白底，4096超采样缩1024），私人使用。
+- 插件预置验证（0.6.1 交付前）：代码链 PluginManager.bootstrap（账号恢复前）→ PresetInstaller 每启动补齐五插件、digest 对 index.json sha256 校验、install 后 approve 并启用、已装停用源重新启用，用户零操作；19 音源 CustomSourceStore 每启动补齐。IPA 包内核实：Preset/Plugins 五个 .uaenaplugin sha256 与 index 一致、Preset/Sources 19 个 js。真机打开即见待用户装机确认。
+- 0.6.1（构建103）IPA 12,061,439 字节 md5 b4ea0d159f1e1b83b8b9a1d7c7f2bf37，app.uaena.music，iOS16+，iPhone+iPad，图标红底白 UAENA Logo 定稿版，开屏四主题。coda-build 保持公开待用户确认后转私密。
