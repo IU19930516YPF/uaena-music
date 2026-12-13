@@ -56,7 +56,7 @@ struct UaenaThemeToggle: View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
             let knob = h - 8
-            let x = 4 + (w - knob - 8) * progress
+            let x = 4 + (w - knob - 8) * CGFloat(progress)
             ZStack(alignment: .leading) {
                 track(width: w, height: h)
                 knobView(size: knob)
@@ -106,11 +106,11 @@ struct UaenaThemeToggle: View {
                     var path = Path()
                     let baseY = size.height * (0.30 + 0.20 * Double(i))
                     let amp = size.height * 0.10
-                    let phase = t * .pi * 2 + Double(i) * 1.3
+                    let phase = t * Double.pi * 2 + Double(i) * 1.3
                     path.move(to: CGPoint(x: 0, y: baseY))
                     for step in 0...40 {
                         let px = size.width * Double(step) / 40
-                        let py = baseY + sin(px / size.width * .pi * 2.4 + phase) * amp
+                        let py = baseY + sin(px / size.width * Double.pi * 2.4 + phase) * amp
                         path.addLine(to: CGPoint(x: px, y: py))
                     }
                     context.stroke(path, with: .color(.white.opacity(0.16 - 0.04 * Double(i))),
