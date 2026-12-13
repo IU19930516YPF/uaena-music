@@ -24,7 +24,10 @@ jobs:
     # cancelled by GitHub after ~20 minutes with no runner and no steps
     # executed. macos-15 image carries Xcode 26.3 (17C529) exactly, and
     # its queue is usually shorter. One run, queued to the end.
-    runs-on: macos-15
+    # 2026-12-14 06:24 CST: macos-15 queue cancelled run 49170525162 after
+    # ~15min with no runner (same all night). Try macos-26 queue; the Xcode
+    # step still pins 26.3 / newest 26.x and fails loudly if none exists.
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -76,5 +79,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Uaena-iOS-unsigned
-          path: dist/Uaena-iOS-0.6.12.ipa
+          path: dist/Uaena-iOS-${{ env.VERSION }}.ipa
           if-no-files-found: error
