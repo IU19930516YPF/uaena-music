@@ -10,7 +10,7 @@ extension IOSTab {
     static let barItems: [GlassTabBar.Item] = [
         .init(tab: .home, title: "推荐", icon: "house"),
         .init(tab: .search, title: "探索", icon: "safari"),
-        .init(tab: .xiangsheng, title: "相声", icon: "mic.fill"),
+        .init(tab: .xiangsheng, title: "相声", icon: NavigationSymbol.xiangsheng),
         .init(tab: .library, title: "音乐库", icon: NavigationSymbol.library),
     ]
 }
@@ -179,6 +179,8 @@ struct TabBarItemLabel: View {
             Group {
                 if icon == NavigationSymbol.library {
                     LibraryStackIcon().frame(width: metrics.libraryIconSize, height: metrics.libraryIconSize)
+                } else if icon == NavigationSymbol.xiangsheng {
+                    XiangshengFanIcon().frame(width: metrics.iconSize, height: metrics.iconSize)
                 } else {
                     Image(systemName: icon)
                         .font(.system(size: metrics.iconSize, weight: .semibold))

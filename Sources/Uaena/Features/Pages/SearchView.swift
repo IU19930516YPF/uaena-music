@@ -471,7 +471,8 @@ struct SearchView: View {
                 if searchText.trimmingCharacters(in: .whitespaces).isEmpty {
                     exploreQuickEntries
                 }
-                if MusicProviderContext.shared.current.supports(.searchSuggestions) {
+                if MusicProviderContext.shared.current.supports(.searchSuggestions),
+                   !searchKeywords.isEmpty {
                     keywordChips
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("searchKeywordChips")

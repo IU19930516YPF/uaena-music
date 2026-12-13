@@ -7,8 +7,8 @@ import AppKit
 /// Native Liquid Glass owns its lighting on OS 26+. Older systems use a live
 /// backdrop material with a translucent face and directional edge highlights.
 enum GlassSurfaceStyle {
-    static let lightFaceOpacity = 0.10
-    static let darkFaceOpacity = 0.14
+    static let lightFaceOpacity = 0.06
+    static let darkFaceOpacity = 0.09
     static let lightHighlightOpacity = 0.58
     static let darkHighlightOpacity = 0.28
 

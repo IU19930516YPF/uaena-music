@@ -64,7 +64,7 @@ struct SettingsView: View {
 
             Section {
                 SettingsPageLink(page: .uaenaBackground, title: "自定义背景", systemImage: "photo.on.rectangle.angled")
-                SettingsPageLink(page: .uaenaKaraoke, title: "K歌", systemImage: "mic")
+                SettingsPageLink(page: .uaenaKaraoke, title: "K歌", systemImage: "k.circle")
                 SettingsPageLink(page: .uaenaEqualizer, title: "音效均衡", systemImage: "slider.horizontal.3")
                 SettingsPageLink(page: .uaenaRecognition, title: "听歌识曲", systemImage: "waveform.and.magnifyingglass")
                 SettingsPageLink(page: .uaenaSplash, title: "开屏设置", systemImage: "sparkles")

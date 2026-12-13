@@ -111,6 +111,8 @@ struct LibraryStackIcon: View {
 enum NavigationSymbol {
     /// Marker name for the custom 音乐库 glyph; `NavigationIcon` draws it.
     static let library = "uaena.library.stack"
+    /// Marker name for the custom 相声醒木 glyph; `NavigationIcon` draws it.
+    static let xiangsheng = "uaena.xiangsheng.xingmu"
     /// 我的下载, filled like the other sidebar symbols.
     static let downloads = "arrow.down.circle.fill"
 }
@@ -122,6 +124,8 @@ struct NavigationIcon: View {
     var body: some View {
         if name == NavigationSymbol.library {
             LibraryStackIcon()
+        } else if name == NavigationSymbol.xiangsheng {
+            XiangshengFanIcon()
         } else {
             Image(systemName: name).resizable().scaledToFit()
         }
@@ -133,6 +137,55 @@ extension LibraryStackIcon {
     /// Template bitmap for system tab bars, which only accept images.
     @MainActor static let tabBarImage: UIImage = {
         let renderer = ImageRenderer(content: GlyphShape().fill(Color.black).frame(width: 27, height: 27))
+        renderer.scale = 3
+        return (renderer.uiImage ?? UIImage()).withRenderingMode(.alwaysTemplate)
+    }()
+}
+#endif
+
+/// 相声醒木图标（自绘线条，替代话筒）：长方木块顶面+正面+侧面，
+/// 与底栏其他线条图标同风格；选中态由外层 tint 成红色。
+struct XiangshengFanIcon: View {
+    var body: some View {
+        Canvas { context, size in
+            let w = size.width, h = size.height
+            let lw = max(1.4, w * 0.075)
+            let style = StrokeStyle(lineWidth: lw, lineCap: .round, lineJoin: .round)
+            // 正面
+            let front = CGRect(x: w * 0.08, y: h * 0.38, width: w * 0.68, height: h * 0.44)
+            context.stroke(Path(roundedRect: front, cornerRadius: w * 0.06),
+                           with: .foreground, style: style)
+            // 顶面与侧面（斜切透视）
+            let dx = w * 0.18, dy = -h * 0.20
+            var top = Path()
+            top.move(to: CGPoint(x: front.minX, y: front.minY))
+            top.addLine(to: CGPoint(x: front.minX + dx, y: front.minY + dy))
+            top.addLine(to: CGPoint(x: front.maxX + dx, y: front.minY + dy))
+            top.addLine(to: CGPoint(x: front.maxX, y: front.minY))
+            context.stroke(top, with: .foreground, style: style)
+            var side = Path()
+            side.move(to: CGPoint(x: front.maxX + dx, y: front.minY + dy))
+            side.addLine(to: CGPoint(x: front.maxX + dx, y: front.maxY + dy))
+            side.addLine(to: CGPoint(x: front.maxX, y: front.maxY))
+            context.stroke(side, with: .foreground, style: style)
+            // 正面凹槽线
+            var groove = Path()
+            groove.move(to: CGPoint(x: front.minX + w * 0.12, y: front.midY + h * 0.04))
+            groove.addLine(to: CGPoint(x: front.maxX - w * 0.12, y: front.midY + h * 0.04))
+            context.stroke(groove, with: .foreground,
+                           style: StrokeStyle(lineWidth: lw * 0.75, lineCap: .round))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+#if os(iOS)
+extension XiangshengFanIcon {
+    /// Template bitmap for system tab bars, which only accept images.
+    @MainActor static let tabBarImage: UIImage = {
+        let renderer = ImageRenderer(
+            content: XiangshengFanIcon().foregroundStyle(Color.black)
+                .frame(width: 27, height: 27))
         renderer.scale = 3
         return (renderer.uiImage ?? UIImage()).withRenderingMode(.alwaysTemplate)
     }()

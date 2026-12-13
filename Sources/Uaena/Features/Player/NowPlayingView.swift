@@ -735,7 +735,7 @@ struct NowPlayingView: View {
                 .layoutPriority(-1)
             Spacer(minLength: 8)
             HStack(spacing: Theme.Spacing.small) {
-                iPadPanelButton("mic", label: "K歌", selected: false) { showKaraoke = true }
+                iPadPanelButton("k.circle", label: "K歌", selected: false) { showKaraoke = true }
                 iPadPanelButton("slider.horizontal.3", label: "音效均衡", selected: false) { showEqualizer = true }
             }
             .fixedSize(horizontal: true, vertical: false)

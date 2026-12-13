@@ -1078,10 +1078,11 @@ public struct IOSMainWindow: View {
     @ViewBuilder
     private var tabInterface: some View {
         #if compiler(>=6.2)
-        // iPhone keeps the fixed custom chrome on every iOS: the system
-        // bottom accessory turns inline and jumps down into the tab bar
-        // while scrolling. iPad keeps the native interface.
-        if #available(iOS 26.0, *), UIDevice.current.userInterfaceIdiom != .phone {
+        // iOS 26 原生收缩特效（用户 2026-12-13 定）：静止时迷你条在上、
+        // 底栏在下分开；滑动页面时底栏收缩、迷你条并入成一个胶囊，
+        // 左右露出当前 tab 与音乐库圆钮。系统原生动画顺滑不跳位；
+        // 低版本回退固定式自定义底栏。
+        if #available(iOS 26.0, *) {
             iOS26TabInterface
         } else {
             customTabInterface
@@ -1095,7 +1096,7 @@ public struct IOSMainWindow: View {
     @available(iOS 26.0, *)
     private var iOS26TabInterface: some View {
         iOS26TabView
-            .tabBarMinimizeBehavior(.never)
+            .tabBarMinimizeBehavior(.onScrollDown)
             // Turned, the tab bar gives way to `LandscapeChromeBar`. Neither is done with
             // modifiers on the tabs themselves (`.toolbar(_:for: .tabBar)`,
             // `.safeAreaInset`): with those in place the bar's bottom accessory stopped
@@ -1120,8 +1121,14 @@ public struct IOSMainWindow: View {
             Tab("探索", systemImage: "safari", value: .search) {
                 tabStack(.search) { SearchView(query: "").id(account.sessionRevision) }
             }
-            Tab("相声", systemImage: "mic.fill", value: .xiangsheng) {
+            Tab(value: .xiangsheng) {
                 tabStack(.xiangsheng) { UaenaXiangshengView() }
+            } label: {
+                Label {
+                    Text("相声")
+                } icon: {
+                    Image(uiImage: XiangshengFanIcon.tabBarImage)
+                }
             }
             Tab(value: .library) {
                 tabStack(.library) { LibraryView(showLogin: $showLogin) }
