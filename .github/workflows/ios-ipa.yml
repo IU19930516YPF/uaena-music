@@ -19,14 +19,12 @@ env:
 
 jobs:
   ios-ipa:
-    # Race both macOS images: macos-26 queues have been cancelling after
-    # 15 minutes without a runner (0.6.11/0.6.12, 2026-12-14). Whichever
-    # gets a runner first publishes the same Release.
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26, macos-15]
-    runs-on: ${{ matrix.os }}
+    # Single macos-15 job (2026-12-14): the macos-26+macos-15 matrix with
+    # several dispatched runs meant up to 6 jobs queueing at once, all
+    # cancelled by GitHub after ~20 minutes with no runner and no steps
+    # executed. macos-15 image carries Xcode 26.3 (17C529) exactly, and
+    # its queue is usually shorter. One run, queued to the end.
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -77,6 +75,6 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Uaena-iOS-unsigned-${{ matrix.os }}
+          name: Uaena-iOS-unsigned
           path: dist/Uaena-iOS-0.6.12.ipa
           if-no-files-found: error
