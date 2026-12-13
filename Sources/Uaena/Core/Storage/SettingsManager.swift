@@ -223,6 +223,7 @@ final class SettingsManager: ObservableObject {
         static let showRomaji = "settings.showLyricsRomaji"  // migrated to `annotation`
         static let annotation = "settings.lyricsAnnotation"
         static let verbatimLyrics = "settings.verbatimLyrics"
+        static let lockScreenLyrics = "settings.lockScreenLyrics"
         static let volume = "settings.volume"
         static let fmMode = "settings.fmMode"
         /// Removed settings from older builds, deleted at launch.
@@ -438,6 +439,14 @@ final class SettingsManager: ObservableObject {
     /// (yrc) lyrics; falls back to line highlighting when it doesn't.
     @Published private(set) var verbatimLyrics = true
 
+    /// Show the current lyric line on the lock screen / Dynamic Island /
+    /// Control Center (system Now Playing title), with song and artist as
+    /// the subtitle. On by default; intro and lyric-less tracks fall back
+    /// to the plain song title and artist.
+    @Published var lockScreenLyrics: Bool {
+        didSet { RunLog.setting("锁屏逐句歌词", oldValue, lockScreenLyrics); UserDefaults.standard.set(lockScreenLyrics, forKey: Keys.lockScreenLyrics) }
+    }
+
     /// Floating desktop lyrics window (LyricsX-style).
     @Published var showDesktopLyrics: Bool {
         didSet { RunLog.setting("桌面歌词", oldValue, showDesktopLyrics); UserDefaults.standard.set(showDesktopLyrics, forKey: Keys.desktopLyrics) }
@@ -549,6 +558,7 @@ final class SettingsManager: ObservableObject {
         defaults.set(true, forKey: Keys.verbatimLyrics)
         Keys.legacySourceKeys.forEach(defaults.removeObject(forKey:))
         autoCheckUpdates = defaults.object(forKey: Keys.autoCheckUpdates) as? Bool ?? true
+        lockScreenLyrics = defaults.object(forKey: Keys.lockScreenLyrics) as? Bool ?? true
         showDesktopLyrics = defaults.object(forKey: Keys.desktopLyrics) as? Bool ?? false
         automixEnabled = defaults.object(forKey: Keys.automix) as? Bool ?? false
         Keys.legacyAutoMixKeys.forEach(defaults.removeObject(forKey:))

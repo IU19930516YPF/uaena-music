@@ -14,8 +14,8 @@ permissions:
 
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-  VERSION: "0.6.11"
-  BUILD_NUMBER: "113"
+  VERSION: "0.6.12"
+  BUILD_NUMBER: "114"
 
 jobs:
   ios-ipa:
@@ -65,5 +65,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Uaena-iOS-unsigned
-          path: dist/Uaena-iOS-0.6.11.ipa
+          path: dist/Uaena-iOS-0.6.12.ipa
           if-no-files-found: error

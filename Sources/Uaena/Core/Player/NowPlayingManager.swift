@@ -2,6 +2,12 @@ import Combine
 import Foundation
 import MediaPlayer
 
+// Lock-screen per-line lyrics: the idea (current lyric line as the system
+// Now Playing title, song/artist as subtitle) is adapted from an
+// MIT-licensed lock-screen lyrics tweak. This is an independent native
+// reimplementation on Uaena's own lyric timeline — no third-party code,
+// branding, or contact details are included.
+
 /// System Now Playing integration: media keys, Control Center, lock-screen metadata.
 @MainActor
 final class NowPlayingManager {
@@ -11,6 +17,10 @@ final class NowPlayingManager {
     private var artworkTask: Task<Void, Never>?
     private var playbackStateCancellables: Set<AnyCancellable> = []
     private var info: [String: Any] = [:]
+    /// Plain title/artist of the current track, restored whenever no lyric
+    /// line is being shown (intro, no lyrics, feature off).
+    private var baseTitle = ""
+    private var baseArtist = ""
 
     private init() {}
 
@@ -122,6 +132,63 @@ final class NowPlayingManager {
                 }
             }
             .store(in: &playbackStateCancellables)
+
+        // Lock-screen lyrics ride the existing lyric cursor: it already
+        // advances line by line with playback (background clock sampling,
+        // thermal-aware), so no extra timer is added here. Seek, pause,
+        // track change and late lyric loads all republish through it.
+        // @Published emits before the value lands, so sinks pass the new
+        // value in instead of reading the property back.
+        player.lyricsCursor.$activeIndex
+            .removeDuplicates()
+            .sink { [weak self, weak player] index in
+                self?.refreshLockScreenLyric(activeIndex: index, lyrics: player?.lyrics,
+                                             enabled: SettingsManager.shared.lockScreenLyrics)
+            }
+            .store(in: &playbackStateCancellables)
+        player.$lyrics
+            .sink { [weak self, weak player] lyrics in
+                self?.refreshLockScreenLyric(activeIndex: player?.lyricsCursor.activeIndex,
+                                             lyrics: lyrics,
+                                             enabled: SettingsManager.shared.lockScreenLyrics)
+            }
+            .store(in: &playbackStateCancellables)
+        SettingsManager.shared.$lockScreenLyrics
+            .removeDuplicates()
+            .sink { [weak self, weak player] enabled in
+                self?.refreshLockScreenLyric(activeIndex: player?.lyricsCursor.activeIndex,
+                                             lyrics: player?.lyrics, enabled: enabled)
+            }
+            .store(in: &playbackStateCancellables)
+    }
+
+    /// Writes the current lyric line into the system Now Playing info so
+    /// the lock screen, Dynamic Island and Control Center scroll line by
+    /// line, with "song · artist" as the subtitle. Falls back to the plain
+    /// title/artist during the intro, without lyrics, or when the setting
+    /// is off. Only writes when the displayed text actually changes.
+    private func refreshLockScreenLyric(activeIndex: Int?, lyrics: ParsedLyrics?, enabled: Bool) {
+        guard !info.isEmpty, let player, player.currentTrack != nil else { return }
+        var title = baseTitle
+        var artist = baseArtist
+        if enabled,
+           let index = activeIndex,
+           let lines = lyrics?.synchronizedLines,
+           lines.indices.contains(index) {
+            let line = lines[index].text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !line.isEmpty {
+                title = line
+                artist = baseArtist.isEmpty ? baseTitle : "\(baseTitle) · \(baseArtist)"
+            }
+        }
+        guard info[MPMediaItemPropertyTitle] as? String != title
+                || info[MPMediaItemPropertyArtist] as? String != artist else { return }
+        info[MPMediaItemPropertyTitle] = title
+        info[MPMediaItemPropertyArtist] = artist
+        // Rewriting the info dict re-anchors elapsed time; refresh it from
+        // the live position so the lock-screen progress doesn't jump back.
+        info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = player.livePlaybackTime
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     }
 
     /// Reflects the current track's hearted state on the like command.
@@ -135,12 +202,14 @@ final class NowPlayingManager {
     }
 
     func updateMetadata(for track: Track, duration: TimeInterval) {
+        baseTitle = track.name
+        baseArtist = track.artistNames
         info = [
             MPMediaItemPropertyTitle: track.name,
             MPMediaItemPropertyArtist: track.artistNames,
             MPMediaItemPropertyAlbumTitle: track.album.name,
             MPMediaItemPropertyPlaybackDuration: duration,
-            MPNowPlayingInfoPropertyElapsedPlaybackTime: 0.0,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: player?.livePlaybackTime ?? 0.0,
             MPNowPlayingInfoPropertyPlaybackRate: 1.0,
             // Declare the session as audio so system surfaces treat it as a
             // complete now-playing app (best-effort hardening for #36/#40).
@@ -149,6 +218,11 @@ final class NowPlayingManager {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         MPNowPlayingInfoCenter.default().playbackState = .playing
         refreshLikeState()
+        // A metadata rewrite (e.g. duration correction mid-song) must not
+        // drop the lyric line currently on the lock screen.
+        refreshLockScreenLyric(activeIndex: player?.lyricsCursor.activeIndex,
+                               lyrics: player?.lyrics,
+                               enabled: SettingsManager.shared.lockScreenLyrics)
 
         artworkTask?.cancel()
         // 1024px: the lock screen's tap-to-fullscreen artwork presentation
@@ -178,6 +252,8 @@ final class NowPlayingManager {
         artworkTask?.cancel()
         artworkTask = nil
         info = [:]
+        baseTitle = ""
+        baseArtist = ""
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         MPNowPlayingInfoCenter.default().playbackState = .stopped
         MPRemoteCommandCenter.shared().likeCommand.isActive = false
