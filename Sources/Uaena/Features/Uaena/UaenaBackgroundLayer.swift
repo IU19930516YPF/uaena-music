@@ -44,9 +44,9 @@ struct UaenaBackgroundLayer: View {
                 // 基线遮罩：照片再实也压一层柔光，文字不贴脸；滑杆在其上叠加。
                 Rectangle()
                     .fill(.ultraThinMaterial)
-                    .opacity(0.38 + params.blur * 0.4)
+                    .opacity(0.24 + params.blur * 0.34)
                 (colorScheme == .dark ? Color.black : Color.white)
-                    .opacity(0.16)
+                    .opacity(0.07)
                 // 暗化滑杆：浅色压白、深色压黑。
                 (colorScheme == .dark ? Color.black : Color.white)
                     .opacity(params.dim * 0.88)
@@ -127,10 +127,10 @@ struct UaenaGlassModifier<S: Shape>: ViewModifier {
                         // 材质层：96% 透明时只剩约 18% 强度，背景图
                         // 基本原样透出；透明度调低才逐渐磨砂。
                         shape.fill(.ultraThinMaterial)
-                            .opacity(1 - t * 0.62)
+                            .opacity(1 - t * 0.78)
                         // tint 面：给玻璃一点体感，不糊成实心卡。
                         shape.fill((dark ? Color.black : Color.white)
-                            .opacity((1 - t) * 0.4 + 0.10))
+                            .opacity((1 - t) * 0.32 + 0.05))
                         shape.fill(LinearGradient(
                             colors: [.white.opacity(dark ? 0.07 : 0.18),
                                      .white.opacity(0.01),

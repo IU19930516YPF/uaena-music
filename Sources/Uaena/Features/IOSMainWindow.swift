@@ -1078,7 +1078,10 @@ public struct IOSMainWindow: View {
     @ViewBuilder
     private var tabInterface: some View {
         #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
+        // iPhone keeps the fixed custom chrome on every iOS: the system
+        // bottom accessory turns inline and jumps down into the tab bar
+        // while scrolling. iPad keeps the native interface.
+        if #available(iOS 26.0, *), UIDevice.current.userInterfaceIdiom != .phone {
             iOS26TabInterface
         } else {
             customTabInterface

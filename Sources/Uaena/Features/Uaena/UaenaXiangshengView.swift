@@ -148,11 +148,7 @@ private enum UaenaXimalayaAPI {
 
 private struct UaenaXiangshengGlassCard: ViewModifier {
     func body(content: Content) -> some View {
-        content
-            .background(.regularMaterial,
-                        in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .background(Color.white.opacity(0.55),
-                        in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        content.uaenaGlass(cornerRadius: 18)
             .overlay {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .stroke(.white.opacity(0.35), lineWidth: 0.8)

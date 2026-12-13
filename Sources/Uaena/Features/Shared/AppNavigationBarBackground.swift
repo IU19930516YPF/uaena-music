@@ -325,8 +325,18 @@ private final class NavigationGlassController: UIViewController {
         bar.standardAppearance = appearance
         // At the scroll edge, match the page without a material tint or seam.
         let scrollEdge = UINavigationBarAppearance()
-        scrollEdge.configureWithOpaqueBackground()
-        scrollEdge.backgroundColor = pageBackground ?? .systemBackground
+        if reduceTransparency {
+            scrollEdge.configureWithOpaqueBackground()
+            scrollEdge.backgroundColor = pageBackground ?? .systemBackground
+        } else {
+            // No white band at the scroll edge: the global background
+            // shows through, same glass as the standard appearance.
+            scrollEdge.configureWithTransparentBackground()
+            scrollEdge.backgroundEffect = UIBlurEffect(style: dark
+                ? .systemUltraThinMaterialDark : .systemUltraThinMaterialLight)
+            scrollEdge.backgroundColor = (dark ? UIColor.black : .white)
+                .withAlphaComponent(GlassSurfaceStyle.faceOpacity(dark: dark) * 0.6)
+        }
         scrollEdge.shadowColor = .clear
         bar.scrollEdgeAppearance = scrollEdge
         bar.compactAppearance = appearance

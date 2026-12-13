@@ -4,7 +4,7 @@ import SwiftUI
 import CoreGraphics
 #endif
 
-/// Qishui's listening modes: four rows of cards that scroll sideways.
+/// Qishui's listening modes: the fixed six, two rows of three, full width.
 struct QishuiScenesModule: View {
     let scenes: [QishuiListeningScene]
     let isLoading: Bool
@@ -13,7 +13,7 @@ struct QishuiScenesModule: View {
     #endif
 
     var body: some View {
-        let shown = scenes.isEmpty ? QishuiListeningScene.preferences : scenes
+        let shown = QishuiListeningScene.fixedSix(serverScenes: scenes)
         #if os(macOS)
         QishuiSceneShelf(scenes: shown, isLoading: isLoading, modeIcons: modeIcons)
             .task {
@@ -31,7 +31,7 @@ struct QishuiScenesModule: View {
 /// changes re-render only this shelf, and only when the shown scene actually
 /// changes — not on every PlayerService publish.
 private struct QishuiSceneShelf: View {
-    private static let rows = 4
+    private static let columns = 3
     private static let spacing: CGFloat = 10
 
     let scenes: [QishuiListeningScene]
@@ -40,6 +40,8 @@ private struct QishuiSceneShelf: View {
     let modeIcons: [String: CGImage]
     #endif
     @State private var playback = Playback()
+    @State private var appeared = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .subheadline) private var scale: CGFloat = 1
     private let player = PlayerService.shared
 
@@ -49,65 +51,45 @@ private struct QishuiSceneShelf: View {
         var isPlaying = false
     }
 
-    private var height: CGFloat {
-        let rows = CGFloat(isLoading ? Self.rows : min(scenes.count, Self.rows))
-        return rows * ListeningModeCard.side * scale + (rows - 1) * Self.spacing
-    }
-
     var body: some View {
         Group {
-            // A container of its own: placeholders sharing the lazy stack of the
-            // cards were kept in the places of columns that had arrived.
-            if isLoading { loadingShelf } else { shelf }
+            if isLoading && scenes.isEmpty { loadingShelf } else { shelf }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("qishuiListeningModes")
+        .onAppear { appeared = true }
         .onReceive(player.$pendingQishuiScene.combineLatest(player.$source, player.$isPlaying)
             .map { pending, source, isPlaying in Self.playback(pending: pending, source: source, isPlaying: isPlaying) }
             .removeDuplicates()) { playback = $0 }
     }
 
     private var shelf: some View {
-        let columns = (scenes.count + Self.rows - 1) / Self.rows
-        return HorizontalPagingScrollView(itemCount: columns, resetKey: scenes.first?.id, pageSize: 10,
-                                          horizontalInset: Theme.Layout.contentInset,
-                                          spacing: Self.spacing, paginatesLocally: false) { visibleCount in
-            LazyHStack(alignment: .top, spacing: Self.spacing) {
-                ForEach(0..<visibleCount, id: \.self) { column in
-                    VStack(spacing: Self.spacing) {
-                        ForEach(scenes.dropFirst(column * Self.rows).prefix(Self.rows)) { scene in card(scene) }
-                    }
-                }
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.spacing), count: Self.columns),
+                  spacing: Self.spacing) {
+            ForEach(Array(scenes.enumerated()), id: \.element.id) { index, scene in
+                card(scene)
+                    .opacity(appeared || reduceMotion ? 1 : 0)
+                    .offset(y: appeared || reduceMotion ? 0 : 14)
+                    .animation(reduceMotion ? nil
+                               : .spring(response: 0.45, dampingFraction: 0.85)
+                                   .delay(Double(index) * 0.05),
+                               value: appeared)
             }
-            .frame(height: height, alignment: .top)
-        } placeholder: {
-            EmptyView()
         }
-        .compatScrollClipDisabled()
+        .padding(.horizontal, Theme.Layout.contentInset)
     }
 
     private var loadingShelf: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: Self.spacing) {
-                VStack(spacing: Self.spacing) {
-                    ForEach(scenes.prefix(Self.rows)) { scene in card(scene) }
-                    ForEach(0..<max(0, Self.rows - scenes.count), id: \.self) { _ in skeleton }
-                }
-                ForEach(0..<9, id: \.self) { _ in
-                    VStack(spacing: Self.spacing) {
-                        ForEach(0..<Self.rows, id: \.self) { _ in skeleton }
-                    }
-                }
-            }
-            .frame(height: height, alignment: .top)
-            .padding(.horizontal, Theme.Layout.contentInset)
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.spacing), count: Self.columns),
+                  spacing: Self.spacing) {
+            ForEach(0..<6, id: \.self) { _ in skeleton }
         }
-        .compatScrollClipDisabled()
+        .padding(.horizontal, Theme.Layout.contentInset)
     }
 
     private func card(_ scene: QishuiListeningScene) -> some View {
         ListeningModeCard(title: scene.title, mode: scene.mode, icon: modeIcon(for: scene.mode),
-                          status: status(of: scene)) {
+                          status: status(of: scene), sideOverride: 0) {
             player.playQishuiScene(scene)
         }
         .equatable()
@@ -115,7 +97,7 @@ private struct QishuiSceneShelf: View {
 
     private var skeleton: some View {
         SkeletonView(cornerRadius: ListeningModeCard.cornerRadius)
-            .frame(width: ListeningModeCard.side * scale, height: ListeningModeCard.side * scale)
+            .aspectRatio(1, contentMode: .fit)
             .accessibilityHidden(true)
     }
 

@@ -9,11 +9,27 @@ struct QishuiListeningScene: Identifiable, Codable, Hashable {
 
     static let defaultRecommendation = Self(title: String(localized: "默认推荐"), mode: "default", sceneID: nil)
 
+    /// The six modes shown on Home, in order. Server scenes only supply
+    /// their scene IDs; the shelf itself never grows or shrinks.
     static let preferences = [
         defaultRecommendation,
         Self(title: String(localized: "熟悉模式"), mode: "familiar", sceneID: nil),
-        Self(title: String(localized: "新鲜模式"), mode: "fresh", sceneID: nil)
+        Self(title: String(localized: "新鲜模式"), mode: "fresh", sceneID: nil),
+        Self(title: String(localized: "国风"), mode: "chinese_style", sceneID: nil),
+        Self(title: String(localized: "DJ模式"), mode: "dj", sceneID: nil),
+        Self(title: String(localized: "抖音漫游"), mode: "douyin_roam", sceneID: nil)
     ]
+
+    /// The six fixed modes, borrowing scene IDs from matching server scenes
+    /// (by mode, then by title) so 国风/DJ/抖音漫游 play their real feeds.
+    static func fixedSix(serverScenes: [QishuiListeningScene]) -> [QishuiListeningScene] {
+        preferences.map { fixed in
+            let match = serverScenes.first { $0.mode == fixed.mode || $0.mode == "scene_mode_\(fixed.mode)" }
+                ?? serverScenes.first { $0.title == fixed.title }
+            guard let match, let id = match.sceneID else { return fixed }
+            return Self(title: fixed.title, mode: fixed.mode, sceneID: id)
+        }
+    }
 }
 
 /// The last known modes, shown at once while fresh ones load.

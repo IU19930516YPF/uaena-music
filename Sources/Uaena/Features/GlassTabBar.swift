@@ -185,6 +185,8 @@ struct TabBarItemLabel: View {
                         .symbolVariant(.fill)
                 }
             }
+            .scaleEffect(isSelected ? 1.12 : 1)
+            .animation(.spring(response: 0.32, dampingFraction: 0.62), value: isSelected)
             if let title {
                 title
                     .font(.system(size: metrics.titleSize, weight: .semibold))
@@ -304,10 +306,15 @@ struct IOSMiniPlayerBar: View {
                 )
                 .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
                 .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
+                .scaleEffect(player.isPlaying ? 1 : 0.92)
+                .animation(.spring(response: 0.4, dampingFraction: 0.7), value: player.isPlaying)
+                .animation(.easeInOut(duration: 0.25), value: player.currentTrack?.id)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(player.currentTrack?.name ?? String(localized: "未在播放"))
                     .font(.subheadline.weight(.semibold))
+                    .contentTransition(.opacity)
+                    .animation(.easeInOut(duration: 0.25), value: player.currentTrack?.id)
                     .foregroundStyle(ink ?? .primary)
                     .lineLimit(1)
 

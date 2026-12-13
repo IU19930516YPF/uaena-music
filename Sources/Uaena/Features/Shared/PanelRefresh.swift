@@ -240,7 +240,7 @@ struct PanelRefreshFailure: View {
                 Button("重试", action: retry)
             }
             .padding(12)
-            .background(.regularMaterial)
+            .background(.ultraThinMaterial)
         }
     }
 }

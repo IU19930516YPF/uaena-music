@@ -425,7 +425,7 @@ struct SearchView: View {
         .padding(.leading, Theme.Spacing.component)
         .padding(.trailing, searchText.isEmpty ? 16 : 4)
         .frame(minHeight: 48)
-        .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+        .uaenaGlass(cornerRadius: 12)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("iPadSearchBar")
         .task(id: focusRequested) {
@@ -468,6 +468,9 @@ struct SearchView: View {
                         .aboveHorizontalScroller()
                 }
                 #endif
+                if searchText.trimmingCharacters(in: .whitespaces).isEmpty {
+                    exploreQuickEntries
+                }
                 if MusicProviderContext.shared.current.supports(.searchSuggestions) {
                     keywordChips
                         .accessibilityElement(children: .contain)
@@ -496,6 +499,48 @@ struct SearchView: View {
         }
     }
 
+    /// 听歌识曲与网易云音乐网盘：搜索框下两张等宽玻璃卡，与排行榜同宽对齐。
+    private var exploreQuickEntries: some View {
+        HStack(spacing: 12) {
+            quickEntry(title: "听歌识曲", subtitle: "听一听是什么歌",
+                       icon: "waveform.and.magnifyingglass",
+                       destination: .settings(.uaenaRecognition))
+            quickEntry(title: "音乐网盘", subtitle: "网易云云盘歌曲",
+                       icon: "icloud",
+                       destination: .neteaseCloud)
+        }
+        .padding(.horizontal, phoneLayout.contentInset)
+        .aboveHorizontalScroller()
+    }
+
+    private func quickEntry(title: String, subtitle: String, icon: String,
+                            destination: Destination) -> some View {
+        NavigationLink(value: destination) {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: 40, height: 40)
+                    .uaenaGlass(in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.system(size: 16, weight: .semibold))
+                    Text(subtitle).font(.system(size: 12)).foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .uaenaGlass(cornerRadius: 18)
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(.interactiveCard)
+        .accessibilityLabel(title)
+    }
+
     /// Shared scrolling gives the row room for a finger's contact radius on
     /// iPadOS 16; the minimum width and spacing keep one finger contact from
     /// also covering the neighbouring chip, which iOS 16 resolves as no tap.
@@ -510,8 +555,11 @@ struct SearchView: View {
                     ForEach(searchKeywords, id: \.self) { keyword in
                         Button { applyKeyword(keyword) } label: {
                             Text(keyword).frame(minWidth: 52)
+                                .padding(.vertical, 7)
+                                .uaenaGlass(in: Capsule())
+                                .contentShape(Capsule())
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.pressable)
                     }
                 }
                 .padding(.horizontal, Theme.Layout.contentInset)

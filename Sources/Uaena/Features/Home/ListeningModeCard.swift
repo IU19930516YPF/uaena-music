@@ -22,6 +22,8 @@ struct ListeningModeCard: View, Equatable {
     let mode: String
     let icon: Image
     let status: Status
+    /// Grid cells size the card to the column (0 = fill the cell); nil keeps the shelf size.
+    var sideOverride: CGFloat? = nil
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .subheadline) private var scale: CGFloat = 1
@@ -29,10 +31,18 @@ struct ListeningModeCard: View, Equatable {
     private var isCurrent: Bool { if case .current = status { return true } else { return false } }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-        let side = Self.side * scale
+        if sideOverride == 0 {
+            GeometryReader { geo in cardBody(side: geo.size.width) }
+                .aspectRatio(1, contentMode: .fit)
+        } else {
+            cardBody(side: sideOverride ?? Self.side * scale)
+        }
+    }
 
-        Button(action: action) {
+    private func cardBody(side: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+
+        return Button(action: action) {
             face(side: side, shape: shape)
                 // Outside the flattened face: the spinner is a UIKit view,
                 // which a drawing group cannot draw.

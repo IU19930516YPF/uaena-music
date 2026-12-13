@@ -197,7 +197,7 @@ struct QueuePanel: View {
         }
         .frame(width: 340)
         .frame(maxHeight: .infinity)
-        .background(.regularMaterial)
+        .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous)

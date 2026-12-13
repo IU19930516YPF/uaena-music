@@ -129,7 +129,7 @@ struct PlaybackSourcePicker: View {
                 if player.isSwitchingAudioQuality {
                     ProgressView("正在切换音源…")
                         .padding(16)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
             }
         }

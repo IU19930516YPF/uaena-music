@@ -13,7 +13,7 @@ enum Theme {
     enum LikedMusic {
         static func background(_ scheme: ColorScheme) -> Color {
             #if os(iOS)
-            return Color(uiColor: .systemBackground)
+            return Color.clear
             #else
             return groupedBackground(scheme)
             #endif
@@ -22,7 +22,7 @@ enum Theme {
             scheme == .dark ? Color(white: 0.063) : Color(red: 0.95, green: 0.95, blue: 0.965)
         }
         static func surface(_ scheme: ColorScheme) -> Color {
-            scheme == .dark ? Color(red: 0.106, green: 0.106, blue: 0.118) : .white
+            scheme == .dark ? Color.white.opacity(0.10) : Color.white.opacity(0.22)
         }
         static func selection(_ scheme: ColorScheme) -> Color {
             scheme == .dark ? Color(red: 0.18, green: 0.12, blue: 0.12) : Color(red: 0.99, green: 0.94, blue: 0.94)

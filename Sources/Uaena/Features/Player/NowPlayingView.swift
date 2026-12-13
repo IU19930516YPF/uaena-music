@@ -77,6 +77,8 @@ struct NowPlayingView: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var playerVoiceOverEnabled
     #endif
     @State private var showLyricsOnMobile = false
+    @State private var showKaraoke = false
+    @State private var showEqualizer = false
     private enum IPadPanel { case lyrics, queue, comments }
     @State private var iPadPanel: IPadPanel = .lyrics
     @State private var iPadComments: SongCommentsStore?
@@ -731,7 +733,13 @@ struct NowPlayingView: View {
         HStack(spacing: 0) {
             CurrentPlaybackDeviceButton()
                 .layoutPriority(-1)
-            Spacer(minLength: 12)
+            Spacer(minLength: 8)
+            HStack(spacing: Theme.Spacing.small) {
+                iPadPanelButton("mic", label: "K歌", selected: false) { showKaraoke = true }
+                iPadPanelButton("slider.horizontal.3", label: "音效均衡", selected: false) { showEqualizer = true }
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            Spacer(minLength: 8)
             HStack(spacing: Theme.Spacing.small) {
                 iPadPanelButton("text.bubble", label: "歌曲评论", selected: iPadPanel == .comments && playlistTrack == nil) {
                     if let track = player.currentTrack, iPadComments?.trackID != track.id {
@@ -1492,6 +1500,22 @@ private struct NowPlayingTrackInfoRow: View {
         .sheet(isPresented: $showAddToPlaylist) {
             if let track = player.currentTrack {
                 AddToPlaylistSheet(track: track)
+            }
+        }
+        .sheet(isPresented: $showKaraoke) {
+            NavigationStack {
+                UaenaKaraokeView()
+                    .toolbar { ToolbarItem(placement: .cancellationAction) {
+                        Button("完成") { showKaraoke = false }
+                    } }
+            }
+        }
+        .sheet(isPresented: $showEqualizer) {
+            NavigationStack {
+                UaenaEqualizerView()
+                    .toolbar { ToolbarItem(placement: .cancellationAction) {
+                        Button("完成") { showEqualizer = false }
+                    } }
             }
         }
     }

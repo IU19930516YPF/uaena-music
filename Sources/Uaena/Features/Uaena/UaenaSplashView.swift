@@ -184,6 +184,7 @@ struct UaenaSplashSettingsView: View {
 
     var body: some View {
         Form {
+          Group {
             Section("开屏") {
                 Toggle("显示开屏", isOn: $enabled)
                     .onChange(of: enabled) { UaenaSplashStore.enabled = $0 }
@@ -223,9 +224,10 @@ struct UaenaSplashSettingsView: View {
                 Text("自定义启动图会全屏显示，右下角仍可跳过。")
                     .font(.footnote).foregroundStyle(.secondary)
             }
+          }
+          .pageFormRows()
         }
-        .scrollContentBackground(.hidden)
-        .background { UaenaBackgroundLayer() }
+        .pageFormStyle()
         .navigationTitle("开屏设置")
     }
 }

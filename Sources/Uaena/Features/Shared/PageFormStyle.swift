@@ -27,13 +27,23 @@ extension View {
 }
 
 private struct PageFormRows: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
     func body(content: Content) -> some View {
         #if os(iOS)
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            content.listRowBackground(Color(uiColor: .secondarySystemBackground))
-        } else {
-            content
-        }
+        // Thorough global transparency: grouped rows are high-transparency
+        // glass over the page background, never the system white fill.
+        content.listRowBackground(
+            ZStack {
+                if reduceTransparency {
+                    Color(uiColor: .secondarySystemBackground)
+                } else {
+                    Rectangle().fill(.ultraThinMaterial).opacity(0.35)
+                    Rectangle().fill((colorScheme == .dark ? Color.black : Color.white).opacity(0.16))
+                }
+            }
+        )
         #else
         content
         #endif
@@ -101,8 +111,7 @@ private struct PageFormSection: View {
                         }
                     }
                 }
-                .background(Theme.LikedMusic.surface(colorScheme),
-                            in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .uaenaGlass(cornerRadius: 10)
                 .overlay {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .strokeBorder(Color.primary.opacity(0.07))

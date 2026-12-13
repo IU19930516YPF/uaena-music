@@ -139,6 +139,10 @@ struct CloudView: View {
     /// Nil lists every platform's cloud.
     @State private var selection: MusicProvider?
 
+    init(initialSelection: MusicProvider? = nil) {
+        _selection = State(initialValue: initialSelection)
+    }
+
     private var providers: [MusicProvider] { mode.providers.filter { $0.supports(.cloud) } }
 
     var body: some View {

@@ -165,6 +165,7 @@ enum Destination: Hashable {
     case collections
     case librarySection(LibrarySection)
     case cloud
+    case neteaseCloud
     case search(String)
     case searchKind(SearchKindRoute)
     case qqBrowse(QQMusicBrowseKind)
@@ -290,6 +291,8 @@ struct DestinationsModifier: ViewModifier {
             LibrarySectionView(section: section)
         case .cloud:
             CloudView()
+        case .neteaseCloud:
+            CloudView(initialSelection: .netease)
         case .search(let query):
             SearchView(query: query)
         case .searchKind(let route):
