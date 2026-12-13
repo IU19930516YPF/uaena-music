@@ -15,7 +15,7 @@ struct ListeningModeCard: View, Equatable {
         lhs.title == rhs.title && lhs.mode == rhs.mode && lhs.icon == rhs.icon && lhs.status == rhs.status
     }
 
-    static let side: CGFloat = 88
+    static let side: CGFloat = 104
     static let cornerRadius: CGFloat = 18
 
     let title: String
@@ -60,17 +60,16 @@ struct ListeningModeCard: View, Equatable {
     /// the shelf drop frames.
     private func face(side: CGFloat, shape: RoundedRectangle) -> some View {
         ZStack(alignment: .bottomLeading) {
-            // 小玻璃卡，不用彩色大色块；强调色只点图标。
-            shape.fill(.ultraThinMaterial)
-                .frame(width: side, height: side)
-            shape.fill(Color.white.opacity(0.35))
+            ListeningModeBackdrop.image(of: mode)
+                .resizable()
+                .interpolation(.high)
                 .frame(width: side, height: side)
             icon
                 .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
                 .frame(width: 34 * scale, height: 34 * scale)
-                .foregroundStyle(Theme.accent)
+                .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
                 .padding(11 * scale)
                 .frame(width: side, height: side, alignment: .topLeading)
                 .accessibilityHidden(true)
@@ -79,10 +78,11 @@ struct ListeningModeCard: View, Equatable {
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
                 .multilineTextAlignment(.leading)
+                .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
                 .padding(.horizontal, 12 * scale)
                 .padding(.bottom, 11 * scale)
         }
-        .foregroundStyle(.primary)
+        .foregroundStyle(.white)
         .frame(width: side, height: side)
         .clipShape(shape)
         .overlay {
