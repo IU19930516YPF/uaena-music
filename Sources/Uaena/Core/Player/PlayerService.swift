@@ -1652,6 +1652,13 @@ final class PlayerService: ObservableObject {
                                 localLease: OfflinePlaybackLease? = nil,
                                 skipsLocalCopies: Bool = false,
                                 resumeAt: TimeInterval = 0) async {
+        // Direct-address audio (相声) shares this player/queue/mini bar.
+        if let direct = track.directURL, let url = URL(string: direct) {
+            externalSource = "喜马拉雅"
+            _ = await loadResolvedURL(track, url: url, durationMS: track.durationMS,
+                                      generation: generation, resumeAt: resumeAt)
+            return
+        }
         let goal = QualityRace.Goal.current
         let cacheEnabled = SettingsManager.shared.enableAudioCache && !skipsLocalCopies
         // A stream found by a fresh resolution is the best the sources had

@@ -691,9 +691,14 @@ struct PlayerClearanceSpacer: View {
         if UIDevice.current.userInterfaceIdiom == .pad {
             Color.clear.frame(height: Theme.Layout.scrollBreathingMargin)
         } else if #available(iOS 26.0, *) {
-            // On iOS 26+, the native TabView bottom accessory automatically
-            // expands the content safe area insets; keep only the breathing margin.
-            Color.clear.frame(height: Theme.Layout.scrollBreathingMargin)
+            // Native accessory insets are not reliable inside nested stacks;
+            // always reserve mini-player + tab-bar clearance so the last row
+            // can scroll fully clear and stay tappable.
+            Color.clear.frame(
+                height: player.hasCurrentTrack
+                    ? Theme.Layout.FloatingChrome.fullChromeClearance
+                    : Theme.Layout.FloatingChrome.tabBarClearance
+            )
         } else {
             // On iOS < 26, customTabInterface floats above content and requires
             // explicit bottom clearance.

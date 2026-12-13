@@ -64,9 +64,17 @@ struct AggregateHomeView: View {
     }
 
     private var emptyPage: some View {
-        Text("无内容")
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, minHeight: 360)
+        // No platform data yet (plugins just seeded / not signed in): the
+        // brand-red featured card still shows instead of a blank page.
+        VStack(alignment: .leading, spacing: Theme.Spacing.control) {
+            Text("专属精选推荐")
+                .font(Theme.Typography.sectionTitle.bold())
+                .padding(.horizontal, phoneLayout.contentInset)
+            FeaturedCard(provider: .netease, coverURL: nil,
+                         headline: "Uaena Music", caption: "专属精选",
+                         detail: "登录后为你推荐")
+                .padding(.horizontal, phoneLayout.contentInset)
+        }
     }
 }
 

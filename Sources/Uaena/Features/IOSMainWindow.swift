@@ -1117,7 +1117,7 @@ public struct IOSMainWindow: View {
             Tab("探索", systemImage: "safari", value: .search) {
                 tabStack(.search) { SearchView(query: "").id(account.sessionRevision) }
             }
-            Tab("相声", systemImage: "theatermasks", value: .xiangsheng) {
+            Tab("相声", systemImage: "mic.fill", value: .xiangsheng) {
                 tabStack(.xiangsheng) { UaenaXiangshengView() }
             }
             Tab(value: .library) {

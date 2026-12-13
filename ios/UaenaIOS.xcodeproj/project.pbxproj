@@ -268,11 +268,12 @@
 				};
 			};
 			buildConfigurationList = C24C4C4B38DBFEAE4E9AD81A /* Build configuration list for PBXProject "UaenaIOS" */;
-			developmentRegion = en;
+			developmentRegion = zh-Hans;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				Base,
 				en,
+				"zh-Hans",
 			);
 			mainGroup = B92C05327E856CCD80516E6F;
 			minimizedProjectReferenceProxies = 1;

@@ -55,6 +55,9 @@ struct Track: Codable, Hashable, Identifiable {
     let isCloud: Bool
     /// Some endpoints (cloudsearch, FM) embed the privilege in the track itself.
     let embeddedPrivilege: TrackPrivilege?
+    /// Direct stream address for non-platform audio (相声): plays through the
+    /// same PlayerService/mini bar/queue as music, no source resolution.
+    var directURL: String? = nil
 
     /// The platform this song comes from.
     var provider: MusicProvider { platformSong.flatMap { MusicProvider(rawValue: $0.source.rawValue) } ?? .netease }
@@ -68,7 +71,7 @@ struct Track: Codable, Hashable, Identifiable {
         case al, album
         case dt, duration
         case alia, alias
-        case tns, fee, mv, no, cd, noCopyrightRcmd, pc, privilege
+        case tns, fee, mv, no, cd, noCopyrightRcmd, pc, privilege, directURL
     }
 
     init(id: Int, song: ProviderSong, artists: [ArtistRef], album: AlbumRef) {
@@ -87,6 +90,26 @@ struct Track: Codable, Hashable, Identifiable {
         noCopyright = false
         isCloud = song.kugou?.cloud != nil
         embeddedPrivilege = nil
+    }
+
+    init(id: Int, name: String, artist: String, albumName: String, cover: String?,
+         duration: TimeInterval, directURL: String) {
+        self.id = id
+        self.name = name
+        platformSong = nil
+        artists = [ArtistRef(id: 0, name: artist)]
+        album = AlbumRef(id: 0, name: albumName, picUrl: cover)
+        durationMS = Int(duration * 1000)
+        alias = []
+        transNames = []
+        fee = 0
+        mvID = 0
+        trackNo = 0
+        disc = nil
+        noCopyright = false
+        isCloud = false
+        embeddedPrivilege = nil
+        self.directURL = directURL
     }
 
     init(from decoder: Decoder) throws {
@@ -113,6 +136,7 @@ struct Track: Codable, Hashable, Identifiable {
             && (try? c.decodeNil(forKey: .noCopyrightRcmd)) == false
         isCloud = c.contains(.pc) && (try? c.decodeNil(forKey: .pc)) == false
         embeddedPrivilege = try? c.decode(TrackPrivilege.self, forKey: .privilege)
+        directURL = try? c.decode(String.self, forKey: .directURL)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -132,6 +156,7 @@ struct Track: Codable, Hashable, Identifiable {
         if isCloud { try c.encode([String: String](), forKey: .pc) }
         if noCopyright { try c.encode([String: String](), forKey: .noCopyrightRcmd) }
         try c.encodeIfPresent(embeddedPrivilege, forKey: .privilege)
+        try c.encodeIfPresent(directURL, forKey: .directURL)
     }
 }
 

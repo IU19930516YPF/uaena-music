@@ -35,7 +35,9 @@ enum PresetInstaller {
     /// signing service over plain HTTP (see its manifest description); that
     /// risk is logged, not hidden.
     static func installPluginsIfNeeded(manager: PluginManager) async {
-        guard !UserDefaults.standard.bool(forKey: seededKey) else { return }
+        // Runs every launch (not once): an upgrade over a build whose seeding
+        // failed, or with old app data, must still end with all five preset
+        // plugins installed and enabled. Already-installed ones are skipped.
         guard let indexURL = PresetResources.file("Plugins/index.json"),
               let indexData = try? Data(contentsOf: indexURL) else {
             RunLog.warning(.plugin, "预置插件资源缺失，跳过预置安装")
@@ -55,6 +57,12 @@ enum PresetInstaller {
             if let existing = manager.plugin(id) {
                 if !existing.isApproved {
                     manager.approve(id, legacy: Array((existing.manifest.legacy ?? [:]).keys))
+                } else {
+                    // Preset plugins stay enabled: re-enable any source the
+                    // user (or an old build) left disabled.
+                    for source in existing.manifest.sources where manager.state(of: source.id) == .disabled {
+                        manager.setState(.enabled, for: source.id)
+                    }
                 }
                 continue
             }

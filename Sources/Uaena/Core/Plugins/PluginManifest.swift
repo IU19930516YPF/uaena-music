@@ -67,6 +67,67 @@ struct PluginManifest: Codable, Hashable, Sendable {
     }
 
     var uaena: Int
+
+    private enum CodingKeys: String, CodingKey {
+        case uaena, coda, id, name, version, author, description, main, host, locales, assets
+        case permissions, hosts, secrets, sources, legacy, updateURL, repository, bugs
+    }
+
+    /// Bundled/upstream plugins still declare the legacy format key (`coda`)
+    /// and legacy capability ids (`coda.home@1`); the rename to Uaena must not
+    /// break them, so both spellings decode and capabilities normalize.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        uaena = try c.decodeIfPresent(Int.self, forKey: .uaena)
+            ?? c.decode(Int.self, forKey: .coda)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(Text.self, forKey: .name)
+        version = try c.decode(String.self, forKey: .version)
+        author = try c.decodeIfPresent(String.self, forKey: .author)
+        description = try c.decodeIfPresent(Text.self, forKey: .description)
+        main = try c.decode(String.self, forKey: .main)
+        host = try c.decodeIfPresent(String.self, forKey: .host)
+        locales = try c.decodeIfPresent(String.self, forKey: .locales)
+        assets = try c.decodeIfPresent(String.self, forKey: .assets)
+        permissions = try c.decodeIfPresent([String].self, forKey: .permissions)
+        hosts = try c.decodeIfPresent([String].self, forKey: .hosts)
+        secrets = try c.decodeIfPresent([String].self, forKey: .secrets)
+        sources = try c.decode([Source].self, forKey: .sources).map { source in
+            var source = source
+            source.requires = source.requires.map(Self.normalizedCapability)
+            return source
+        }
+        legacy = try c.decodeIfPresent([String: Legacy].self, forKey: .legacy)
+        updateURL = try c.decodeIfPresent(String.self, forKey: .updateURL)
+        repository = try c.decodeIfPresent(String.self, forKey: .repository)
+        bugs = try c.decodeIfPresent(String.self, forKey: .bugs)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(uaena, forKey: .uaena)
+        try c.encode(id, forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encode(version, forKey: .version)
+        try c.encodeIfPresent(author, forKey: .author)
+        try c.encodeIfPresent(description, forKey: .description)
+        try c.encode(main, forKey: .main)
+        try c.encodeIfPresent(host, forKey: .host)
+        try c.encodeIfPresent(locales, forKey: .locales)
+        try c.encodeIfPresent(assets, forKey: .assets)
+        try c.encodeIfPresent(permissions, forKey: .permissions)
+        try c.encodeIfPresent(hosts, forKey: .hosts)
+        try c.encodeIfPresent(secrets, forKey: .secrets)
+        try c.encode(sources, forKey: .sources)
+        try c.encodeIfPresent(legacy, forKey: .legacy)
+        try c.encodeIfPresent(updateURL, forKey: .updateURL)
+        try c.encodeIfPresent(repository, forKey: .repository)
+        try c.encodeIfPresent(bugs, forKey: .bugs)
+    }
+
+    static func normalizedCapability(_ capability: String) -> String {
+        capability.hasPrefix("coda.") ? "uaena." + capability.dropFirst(5) : capability
+    }
     var id: String
     var name: Text
     var version: String

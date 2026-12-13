@@ -88,7 +88,8 @@ final class CustomSourceStore: ObservableObject {
     /// and never contain a literal "lx", so they bypass the import guard.
     private func installPresetSourcesIfNeeded() {
         let seededKey = "preset.sources.seeded.v1"
-        guard !UserDefaults.standard.bool(forKey: seededKey) else { return }
+        // Every launch:补齐 missing preset sources (upgrade over a build
+        // whose seeding failed must still get all 19), enable preset ones.
         let presets: [(file: String, path: String)] = [
             ("changqing", "changqing/latest.js"), ("huanyin", "huanyin/latest.js"),
             ("qdy", "qdy/latest.js"), ("feichangdao", "feichangdao/latest.js"),
@@ -104,7 +105,11 @@ final class CustomSourceStore: ObservableObject {
         var added = 0
         for preset in presets {
             let id = "preset-\(preset.file)"
-            guard !sources.contains(where: { $0.id == id }),
+            if let index = sources.firstIndex(where: { $0.id == id }) {
+                if !sources[index].isEnabled { sources[index].isEnabled = true; added += 1 }
+                continue
+            }
+            guard true,
                   let url = PresetResources.file("Sources/\(preset.file).js"),
                   let text = try? String(contentsOf: url, encoding: .utf8),
                   !text.isEmpty, text.utf8.count <= Self.maximumScriptSize else { continue }

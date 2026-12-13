@@ -1,10 +1,9 @@
-import AVFoundation
 import SwiftUI
 
 // Uaena 独有功能：郭德纲于谦相声专区。
 // 数据来自喜马拉雅公开接口（专辑搜索 + 移动端曲目列表，2026-12-11 实测可用）；
 // 只收标题或主播含「郭德纲 / 于谦」的专辑，其他人一律过滤掉。
-// 播放用本页自带的 AVPlayer，不依赖 Uaena 播放引擎内部实现；
+// 播放与音乐共用同一个 PlayerService（同一迷你条/播放页/队列）；
 // 付费或接口未给出免费地址的曲目不绕过，点播时弹窗说明。
 // 页内不挂任何已登录提示。
 
@@ -99,6 +98,12 @@ private enum UaenaXimalayaAPI {
         }
         return list.compactMap { item in
             guard let id = int64(item["trackId"]) else { return nil }
+            // 只收郭德纲/于谦（合作者含两人可保留）；其他人的条目与
+            // 「搜索德云社」式短促销一律过滤。
+            let rawTitle = (item["title"] as? String) ?? ""
+            let seconds = (item["duration"] as? NSNumber)?.doubleValue ?? 0
+            guard rawTitle.contains("郭德纲") || rawTitle.contains("于谦"),
+                  seconds >= 60, !rawTitle.contains("搜索德云社") else { return nil }
             let candidates = ["playPathAacv224", "playPathHq", "playPathAacv164",
                               "playUrl64", "playUrl32"]
             let playURL = candidates
@@ -139,113 +144,6 @@ private enum UaenaXimalayaAPI {
     }
 }
 
-// MARK: - 本页自带播放器（AVPlayer，不接 Uaena 播放引擎）
-
-@MainActor
-private final class UaenaXiangshengPlayer: ObservableObject {
-    @Published private(set) var currentTrack: UaenaXiangshengTrack?
-    @Published private(set) var isPlaying = false
-    @Published private(set) var currentTime: Double = 0
-    @Published private(set) var duration: Double = 0
-    @Published var rate: Float = 1.0 {
-        didSet { if isPlaying { player?.rate = rate } }
-    }
-
-    private var player: AVPlayer?
-    private var queue: [UaenaXiangshengTrack] = []
-    private var timeObserver: Any?
-    private var endObserver: NSObjectProtocol?
-
-    func play(_ track: UaenaXiangshengTrack, in tracks: [UaenaXiangshengTrack]) {
-        queue = tracks.filter { $0.playURL != nil }
-        start(track)
-    }
-
-    private func start(_ track: UaenaXiangshengTrack) {
-        guard let raw = track.playURL, let url = URL(string: raw) else { return }
-        #if os(iOS)
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
-        try? AVAudioSession.sharedInstance().setActive(true)
-        #endif
-        tearDownObservers()
-        let item = AVPlayerItem(url: url)
-        if let player {
-            player.replaceCurrentItem(with: item)
-        } else {
-            player = AVPlayer(playerItem: item)
-        }
-        currentTrack = track
-        currentTime = 0
-        duration = track.duration
-        player?.rate = rate
-        isPlaying = true
-        timeObserver = player?.addPeriodicTimeObserver(
-            forInterval: CMTime(seconds: 0.5, preferredTimescale: 2), queue: .main
-        ) { [weak self] time in
-            Task { @MainActor in
-                guard let self else { return }
-                self.currentTime = time.seconds.isFinite ? time.seconds : 0
-                if let total = self.player?.currentItem?.duration.seconds,
-                   total.isFinite, total > 0 {
-                    self.duration = total
-                }
-            }
-        }
-        endObserver = NotificationCenter.default.addObserver(
-            forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in self?.playNext() }
-        }
-    }
-
-    func togglePlayPause() {
-        guard let player else { return }
-        if isPlaying {
-            player.pause()
-            isPlaying = false
-        } else {
-            player.rate = rate
-            isPlaying = true
-        }
-    }
-
-    func seek(to seconds: Double) {
-        player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 2))
-        currentTime = seconds
-    }
-
-    func playNext() { step(by: 1) }
-    func playPrevious() { step(by: -1) }
-
-    private func step(by offset: Int) {
-        guard let currentTrack,
-              let index = queue.firstIndex(of: currentTrack) else { return }
-        let next = index + offset
-        guard queue.indices.contains(next) else {
-            isPlaying = false
-            return
-        }
-        start(queue[next])
-    }
-
-    func stop() {
-        player?.pause()
-        tearDownObservers()
-        player = nil
-        currentTrack = nil
-        isPlaying = false
-        currentTime = 0
-        duration = 0
-    }
-
-    private func tearDownObservers() {
-        if let timeObserver { player?.removeTimeObserver(timeObserver) }
-        timeObserver = nil
-        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
-        endObserver = nil
-    }
-}
-
 // MARK: - 玻璃卡片样式（本文件自带，不依赖外部组件）
 
 private struct UaenaXiangshengGlassCard: ViewModifier {
@@ -281,7 +179,7 @@ private func uaenaXiangshengFormatDuration(_ seconds: Double) -> String {
 // MARK: - 专辑列表页
 
 struct UaenaXiangshengView: View {
-    @StateObject private var player = UaenaXiangshengPlayer()
+    @ObservedObject private var player = PlayerService.shared
     @State private var albums: [UaenaXiangshengAlbum] = []
     @State private var page = 1
     @State private var isLoading = false
@@ -291,7 +189,6 @@ struct UaenaXiangshengView: View {
     @State private var activeKeyword: String?
 
     var body: some View {
-        NavigationStack {
             ZStack(alignment: .bottom) {
                 LinearGradient(
                     colors: [.pink.opacity(0.28), .purple.opacity(0.20), .blue.opacity(0.22)],
@@ -328,17 +225,13 @@ struct UaenaXiangshengView: View {
                             .multilineTextAlignment(.center)
                             .padding(.vertical, 12)
                     }
+                        PlayerClearanceSpacer()
+                    }
                     .padding(.horizontal, 16)
                     .padding(.top, 12)
-                    .padding(.bottom, player.currentTrack == nil ? 24 : 150)
+                    .padding(.bottom, 8)
                 }
 
-                if player.currentTrack != nil {
-                    UaenaXiangshengPlayerBar(player: player)
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 12)
-                        .zIndex(10)
-                }
             }
             .navigationTitle("郭德纲于谦相声")
             .searchable(text: $searchText, prompt: "搜专辑（仍只显示郭德纲于谦）")
@@ -348,7 +241,6 @@ struct UaenaXiangshengView: View {
             }
             .task { if albums.isEmpty { loadMore(reset: true) } }
             .refreshable { loadMore(reset: true) }
-        }
     }
 
     private func albumRow(_ album: UaenaXiangshengAlbum) -> some View {
@@ -358,7 +250,7 @@ struct UaenaXiangshengView: View {
             } placeholder: {
                 Color.white.opacity(0.25)
                     .overlay {
-                        Image(systemName: "theatermasks.fill")
+                        Image(systemName: "mic.fill")
                             .font(.system(size: 26))
                             .foregroundStyle(.secondary)
                     }
@@ -437,7 +329,7 @@ struct UaenaXiangshengView: View {
 
 private struct UaenaXiangshengTracksView: View {
     let album: UaenaXiangshengAlbum
-    @ObservedObject var player: UaenaXiangshengPlayer
+    @ObservedObject var player: PlayerService
 
     @State private var tracks: [UaenaXiangshengTrack] = []
     @State private var page = 1
@@ -445,6 +337,7 @@ private struct UaenaXiangshengTracksView: View {
     @State private var hasMore = true
     @State private var statusText = "正在加载曲目…"
     @State private var alertMessage: String?
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -471,20 +364,23 @@ private struct UaenaXiangshengTracksView: View {
                     if isLoading, !tracks.isEmpty {
                         ProgressView("加载中…").font(.system(size: 15)).padding(.vertical, 8)
                     }
+                    PlayerClearanceSpacer()
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
-                .padding(.bottom, player.currentTrack == nil ? 24 : 150)
+                .padding(.bottom, 8)
             }
 
-            if player.currentTrack != nil {
-                UaenaXiangshengPlayerBar(player: player)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 12)
-                    .zIndex(10)
-            }
         }
         .navigationTitle(album.title)
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarLeading) {
+                Button { dismiss() } label: {
+                    Label("返回", systemImage: "chevron.backward")
+                }
+            }
+        }
         .task { if tracks.isEmpty { loadMore(reset: true) } }
         // 弹窗挂在页面最上层。
         .alert("这一集暂时不能播",
@@ -497,7 +393,7 @@ private struct UaenaXiangshengTracksView: View {
     }
 
     private func trackRow(_ track: UaenaXiangshengTrack, index: Int) -> some View {
-        let isCurrent = player.currentTrack?.id == track.id
+        let isCurrent = player.currentTrack?.id == Int(track.id % 2_000_000_000)
         return HStack(spacing: 12) {
             Text(isCurrent && player.isPlaying ? "▶" : "\(index + 1)")
                 .font(.system(size: 16, weight: .semibold))
@@ -528,7 +424,7 @@ private struct UaenaXiangshengTracksView: View {
     }
 
     private func tap(_ track: UaenaXiangshengTrack) {
-        if player.currentTrack?.id == track.id {
+        if player.currentTrack?.id == Int(track.id % 2_000_000_000) {
             player.togglePlayPause()
             return
         }
@@ -538,7 +434,14 @@ private struct UaenaXiangshengTracksView: View {
                 : "接口没有给出免费播放地址，换一集试试。"
             return
         }
-        player.play(track, in: tracks)
+        // 与音乐共用同一个播放器/队列/迷你条/播放页。
+        let queue = tracks.filter { $0.playURL != nil }.map { item in
+            Track(id: Int(item.id % 2_000_000_000), name: item.title,
+                  artist: "郭德纲 于谦", albumName: album.title, cover: album.cover,
+                  duration: item.duration, directURL: item.playURL ?? "")
+        }
+        let start = queue.first { $0.id == Int(track.id % 2_000_000_000) }
+        player.play(tracks: queue, source: .none, startAt: start)
     }
 
     private func loadMore(reset: Bool = false) {
@@ -575,83 +478,3 @@ private struct UaenaXiangshengTracksView: View {
     }
 }
 
-// MARK: - 底部播放条
-
-private struct UaenaXiangshengPlayerBar: View {
-    @ObservedObject var player: UaenaXiangshengPlayer
-    @State private var scrubValue: Double?
-    private let rates: [Float] = [0.75, 1.0, 1.25, 1.5, 2.0]
-
-    var body: some View {
-        VStack(spacing: 8) {
-            Text(player.currentTrack?.title ?? "")
-                .font(.system(size: 16, weight: .semibold))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            HStack(spacing: 10) {
-                Text(uaenaXiangshengFormatDuration(scrubValue ?? player.currentTime))
-                    .font(.system(size: 14).monospacedDigit())
-                    .foregroundStyle(.secondary)
-                Slider(
-                    value: Binding(
-                        get: { scrubValue ?? player.currentTime },
-                        set: { scrubValue = $0 }),
-                    in: 0...max(player.duration, 1),
-                    onEditingChanged: { editing in
-                        if !editing, let value = scrubValue {
-                            player.seek(to: value)
-                            scrubValue = nil
-                        }
-                    })
-                Text(uaenaXiangshengFormatDuration(player.duration))
-                    .font(.system(size: 14).monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-
-            HStack(spacing: 26) {
-                Menu {
-                    ForEach(rates, id: \.self) { rate in
-                        Button {
-                            player.rate = rate
-                        } label: {
-                            if player.rate == rate {
-                                Label(rateLabel(rate), systemImage: "checkmark")
-                            } else {
-                                Text(rateLabel(rate))
-                            }
-                        }
-                    }
-                } label: {
-                    Text(rateLabel(player.rate))
-                        .font(.system(size: 16, weight: .semibold))
-                        .frame(width: 52)
-                }
-                Spacer()
-                Button { player.playPrevious() } label: {
-                    Image(systemName: "backward.fill").font(.system(size: 24))
-                }
-                Button { player.togglePlayPause() } label: {
-                    Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                        .font(.system(size: 46))
-                }
-                Button { player.playNext() } label: {
-                    Image(systemName: "forward.fill").font(.system(size: 24))
-                }
-                Spacer()
-                Button { player.stop() } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 24))
-                        .foregroundStyle(.secondary)
-                }
-                .frame(width: 52)
-            }
-        }
-        .padding(16)
-        .modifier(UaenaXiangshengGlassCard())
-    }
-
-    private func rateLabel(_ rate: Float) -> String {
-        rate == 1 ? "1x" : String(format: "%.2gx", rate)
-    }
-}

@@ -436,11 +436,13 @@ enum PluginHostPreload {
   // ---------- uaena.sources ----------
   const declared = setup.sources;
   const registered = new Map();
+  function normalizeCap(id) { return id.indexOf('coda.') === 0 ? 'uaena.' + id.slice(5) : id; }
   function describeSource(def) {
     const capabilities = {};
     const caps = def.capabilities || {};
-    for (const id of Object.keys(caps)) {
-      const cap = caps[id];
+    for (const rawID of Object.keys(caps)) {
+      const id = normalizeCap(rawID);
+      const cap = caps[rawID];
       if (!cap || typeof cap !== 'object') continue;
       const members = [];
       const values = {};
@@ -477,7 +479,7 @@ enum PluginHostPreload {
       if (!ids.length) throw new UaenaSourceError('invalid-source', 'Source ' + id + ' has no capabilities');
       for (const cap of ids) {
         if (cap.indexOf('x.') === 0) continue;
-        if (manifest.requires.indexOf(cap) < 0) throw new UaenaSourceError('invalid-source', 'Capability ' + cap + ' is not listed in requires');
+        if (manifest.requires.indexOf(normalizeCap(cap)) < 0) throw new UaenaSourceError('invalid-source', 'Capability ' + cap + ' is not listed in requires');
       }
       registered.set(id, def);
       N.sync('sources.register', [id, describeSource(def)]);
@@ -508,7 +510,8 @@ enum PluginHostPreload {
       if (capability === '') {
         target = def; fn = def[member];
       } else {
-        target = (def.capabilities || {})[capability];
+        const caps = def.capabilities || {};
+        target = caps[capability] || caps[capability.replace(/^uaena\./, 'coda.')];
         if (!target) throw new UaenaSourceError('unsupported', 'Capability ' + capability + ' is not registered');
         fn = target[member];
       }
