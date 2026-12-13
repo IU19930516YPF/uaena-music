@@ -13,20 +13,20 @@
     {
       "id": "kugou",
       "name": "酷狗音乐",
-      "version": "1.0.1",
-      "description": "接入酷狗音乐，支持扫码登录、曲库与歌单管理、搜索、首页推荐、每日推荐、私人漫游、排行榜、歌单广场、新碟与热门歌手。按登录账号权限支持标准至 Hi-Res、蝰蛇全景声及蝰蛇母带播放，并提供歌词、评论、播放历史与听歌排行、云盘管理及播放记录上报。",
-      "author": "coda-plugins",
-      "url": "https://cdn.jsdelivr.net/gh/GJY1026/coda-plugins@main/plugins/kugou.codaplugin",
-      "sha256": "ff39ffc650b35c17e0e6766400c9fce9214fbb259858c451b18c7eb32ca51822"
+      "version": "1.1.0",
+      "description": "接入酷狗音乐，支持扫码与短信登录、曲库与歌单管理、搜索、首页推荐、每日推荐、私人漫游、排行榜、歌单广场、新碟与热门歌手。按登录账号权限支持标准至 Hi-Res、蝰蛇全景声及蝰蛇母带播放，并提供歌词、评论、播放历史与听歌排行、云盘管理及播放记录上报。",
+      "author": "Uaena",
+      "url": "https://cdn.jsdelivr.net/gh/iuypf001126uk-dotcom/coda-build@main/Sources/Uaena/Core/Preset/Plugins/kugou.uaenaplugin",
+      "sha256": "edb091e0052b6a8806fa279c07427bbe57a502e69132cfb83f18be7de1109ba3"
     },
     {
       "id": "netease",
       "name": "网易云音乐",
-      "version": "1.0.1",
-      "description": "接入网易云音乐，支持扫码登录、曲库与歌单管理、搜索、首页推荐、每日推荐、私人漫游、心动模式、排行榜与歌单广场。按登录账号权限支持标准至 Hi-Res、高清臻音、沉浸环绕声及超清母带播放，并提供逐字歌词与翻译、评论、听歌排行、云盘管理与听歌记录上报。",
-      "author": "coda-plugins",
-      "url": "https://cdn.jsdelivr.net/gh/GJY1026/coda-plugins@main/plugins/netease.codaplugin",
-      "sha256": "700fd87f2ff41e6d8da15f347b0a1a0ceba5f0d239408c885d9359fbb6875239"
+      "version": "1.1.0",
+      "description": "接入网易云音乐，支持扫码、短信与网页登录、曲库与歌单管理、搜索、首页推荐、每日推荐、私人漫游、心动模式、排行榜与歌单广场。按登录账号权限支持标准至 Hi-Res、高清臻音、沉浸环绕声及超清母带播放，并提供逐字歌词与翻译、评论、听歌排行、云盘管理与听歌记录上报。",
+      "author": "Uaena",
+      "url": "https://cdn.jsdelivr.net/gh/iuypf001126uk-dotcom/coda-build@main/Sources/Uaena/Core/Preset/Plugins/netease.uaenaplugin",
+      "sha256": "6d68a526d54c05794e0e2a2c22d3ec8bebf6bf7171273f9dee468ad728fff377"
     },
     {
       "id": "qishui",
@@ -40,11 +40,11 @@
     {
       "id": "qq",
       "name": "QQ 音乐",
-      "version": "1.0.1",
-      "description": "接入 QQ 音乐，支持 QQ 与微信扫码登录、曲库与歌单管理、搜索、首页推荐、每日 30 首、猜你喜欢、雷达电台、排行榜、歌单分类、新碟与歌手浏览。按登录账号权限支持标准至 Hi-Res、臻品音质、臻品全景声及臻品母带播放，并提供歌词与翻译、评论、听歌排行与微云音乐。",
-      "author": "coda-plugins",
-      "url": "https://cdn.jsdelivr.net/gh/GJY1026/coda-plugins@main/plugins/qq.codaplugin",
-      "sha256": "dc5e1d5d6355ebf5bfb071c96b6577f1d60f0dc5c375f74195919b4f8fd06be3"
+      "version": "1.1.0",
+      "description": "接入 QQ 音乐，支持 QQ 与微信扫码、短信及网页登录、曲库与歌单管理、搜索、首页推荐、每日 30 首、猜你喜欢、雷达电台、排行榜、歌单分类、新碟与歌手浏览。按登录账号权限支持标准至 Hi-Res、臻品音质、臻品全景声及臻品母带播放，并提供歌词与翻译、评论、听歌排行与微云音乐。",
+      "author": "Uaena",
+      "url": "https://cdn.jsdelivr.net/gh/iuypf001126uk-dotcom/coda-build@main/Sources/Uaena/Core/Preset/Plugins/qq.uaenaplugin",
+      "sha256": "64e317068ccc098eea3bf1ccdd8f73cbab15e52cbb4182ead4722a920058ef0b"
     }
   ]
 }
