@@ -85,7 +85,7 @@ struct TrackRow: View {
     /// Shared with the home chart header to keep its disclosure on the rank centerline.
     static let chartRankColumnWidth: CGFloat = 52
     /// Fixed so download and favorite icons never move between rows.
-    static let durationColumnWidth: CGFloat = 36
+    static let durationColumnWidth: CGFloat = 46
 
     let track: Track
     let index: Int
@@ -487,6 +487,8 @@ struct TrackRow: View {
                 ZStack(alignment: .trailing) {
                     Text(Formatters.duration(track.duration))
                         .font(Theme.Typography.caption.monospacedDigit())
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                         .foregroundStyle(!isCompact && style == .likedMusic ? .secondary : .tertiary)
                         .opacity(isCompact && isCurrent ? 0 : 1)
                         .accessibilityHidden(isCompact && isCurrent)

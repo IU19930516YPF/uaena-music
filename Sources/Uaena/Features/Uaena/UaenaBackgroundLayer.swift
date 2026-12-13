@@ -37,6 +37,7 @@ struct UaenaBackgroundLayer: View {
                     .scaledToFill()
                     // 放大一圈再模糊，避免模糊边缘露出渐变边。
                     .scaleEffect(1 + params.blur * 0.08)
+                    .saturation(0.82)
                     .blur(radius: params.blur * 24)
                     .opacity(params.opacity)
                 // 材质遮罩随模糊强度叠加，压住图片细节保文字可读。

@@ -31,7 +31,7 @@ struct UaenaBackgroundParams: Equatable {
 
     /// 刚选完图时的推荐值：图基本原样、轻模糊、轻暗化。
     static func picked(glassTransparency: Double) -> UaenaBackgroundParams {
-        UaenaBackgroundParams(opacity: 1.0, blur: 0.12, dim: 0.06,
+        UaenaBackgroundParams(opacity: 0.90, blur: 0.38, dim: 0.24,
                               glassTransparency: glassTransparency)
     }
 

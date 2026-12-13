@@ -97,7 +97,7 @@ struct SwitcherCard: View {
     }
 
     private var subtitle: String {
-        if identity.isGuest { return String(localized: "未登录") }
+        if identity.isGuest { return String(localized: isOn ? "未登录 · 游客浏览中" : "未登录") }
         return [identity.nickname, identity.membership].compactMap { $0 }.joined(separator: " · ")
     }
 

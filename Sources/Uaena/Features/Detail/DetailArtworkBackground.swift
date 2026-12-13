@@ -151,9 +151,11 @@ struct DetailArtworkBackground: ViewModifier {
                         .clipped()
                     }
                     .ignoresSafeArea().accessibilityHidden(true)
-                } else {
+                } else if enabled {
                     Theme.LikedMusic.background(systemScheme)
                 }
+                // enabled=false（如手机音乐库）：不铺实心底，透出自定义背景，
+                // 也不会在顶部安全区露出蓝条。
             }
             .preference(key: AppPageBackgroundKey.self,
                         value: usesArtworkBackground ? palette.background : nil)
