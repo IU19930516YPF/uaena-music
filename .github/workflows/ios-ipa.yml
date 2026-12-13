@@ -19,14 +19,27 @@ env:
 
 jobs:
   ios-ipa:
-    runs-on: macos-26
+    # Race both macOS images: macos-26 queues have been cancelling after
+    # 15 minutes without a runner (0.6.11/0.6.12, 2026-12-14). Whichever
+    # gets a runner first publishes the same Release.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check pinned Xcode
+      - name: Select Xcode (26.3 preferred, newest 26.x fallback)
         run: |
-          [ -d "$DEVELOPER_DIR" ] || { echo "Pinned Xcode not on this runner: $DEVELOPER_DIR" >&2; exit 1; }
+          if [ ! -d "$DEVELOPER_DIR" ]; then
+            FALLBACK=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+            [ -n "$FALLBACK" ] || { echo "No Xcode 26.x on this runner" >&2; ls /Applications | grep -i xcode >&2; exit 1; }
+            echo "DEVELOPER_DIR=$FALLBACK/Contents/Developer" >> "$GITHUB_ENV"
+            export DEVELOPER_DIR="$FALLBACK/Contents/Developer"
+          fi
+          echo "Using $DEVELOPER_DIR"
           xcodebuild -version
           swift --version
 
@@ -64,6 +77,6 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Uaena-iOS-unsigned
+          name: Uaena-iOS-unsigned-${{ matrix.os }}
           path: dist/Uaena-iOS-0.6.12.ipa
           if-no-files-found: error
