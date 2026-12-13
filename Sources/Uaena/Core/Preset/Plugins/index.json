@@ -31,11 +31,11 @@
     {
       "id": "qishui",
       "name": "汽水音乐",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "description": "接入汽水音乐，支持扫码与短信登录、曲库与歌单管理、搜索、首页推荐、电台、排行榜与发现浏览。按登录账号权限支持标准至 Hi-Res 及全景声播放，并提供逐字歌词与评论。协议参考 guowenye/qishui-api（MIT）、libresoda（AGPL-3.0）与 SodaM 的公开签名服务。",
       "author": "coda-plugins",
       "url": "https://cdn.jsdelivr.net/gh/GJY1026/coda-plugins@main/plugins/qishui.codaplugin",
-      "sha256": "f8507d7a37c5aa7e1465cde1140beda655f549b8ed0b7b4045d3f4542ef7c1d3"
+      "sha256": "bd235de744e7d784bdc32f302266c8f525180f1aa4382f4b566c8e67eeb8c4fc"
     },
     {
       "id": "qq",

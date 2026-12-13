@@ -238,6 +238,9 @@ final class PluginPageSession: NSObject, ObservableObject, Identifiable, PluginP
     private var loadContinuation: CheckedContinuation<Void, Error>?
     private var closed = false
     private var lost = false
+    #if os(iOS)
+    private var presentedController: UIViewController?
+    #endif
 
     init(request: PluginPageRequest, pluginName: String, directory: URL, interface: PluginInterface) {
         self.request = request
@@ -340,10 +343,46 @@ final class PluginPageSession: NSObject, ObservableObject, Identifiable, PluginP
 
     func show(title: String?) async {
         if let title, !title.isEmpty { self.title = title }
+        #if os(iOS)
+        // Present from the topmost view controller, not as a SwiftUI sheet on
+        // the root view: the login sheet is already presented when a platform
+        // asks for its verification page (Qishui 2046), and a second sheet on
+        // the root is silently dropped — the user then waits forever on
+        // "已扫码" while the verification waits unseen.
+        guard presentedController == nil else { return }
+        let host = UIHostingController(rootView: PluginPageSessionView(page: self))
+        host.modalPresentationStyle = .pageSheet
+        host.isModalInPresentation = true
+        if let presenter = Self.topmostViewController() {
+            presentedController = host
+            RunLog.info(.plugin, "openPage 显示验证页（\(pluginName)）")
+            presenter.present(host, animated: true)
+            return
+        }
+        RunLog.warning(.plugin, "openPage 无可用呈现层级，回退根 sheet（\(pluginName)）")
         interface?.pageSession = self
+        #else
+        interface?.pageSession = self
+        #endif
     }
 
+    #if os(iOS)
+    private static func topmostViewController() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let window = scenes.flatMap(\.windows).first { $0.isKeyWindow } ?? scenes.flatMap(\.windows).first
+        var top = window?.rootViewController
+        while let presented = top?.presentedViewController { top = presented }
+        return top
+    }
+    #endif
+
     func hide() async {
+        #if os(iOS)
+        if let presentedController {
+            self.presentedController = nil
+            presentedController.dismiss(animated: true)
+        }
+        #endif
         if interface?.pageSession === self { interface?.pageSession = nil }
     }
 
@@ -360,6 +399,10 @@ final class PluginPageSession: NSObject, ObservableObject, Identifiable, PluginP
         guard !closed else { return }
         closed = true
         finishLoad(.failure(PluginError.host("cancelled", "Page is closed")))
+        #if os(iOS)
+        presentedController?.dismiss(animated: true)
+        presentedController = nil
+        #endif
         if interface?.pageSession === self { interface?.pageSession = nil }
         webView.stopLoading()
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "codaFetch", contentWorld: .page)
