@@ -160,7 +160,7 @@ enum Theme {
             /// Bottom padding under the tab bar.
             static let bottomMargin: CGFloat = 6
             /// Breathing margin ensuring content clears above the floating bars.
-            static let extraPadding: CGFloat = 12
+            static let extraPadding: CGFloat = 28
 
             /// Clearance needed when only the tab bar is visible.
             static var tabBarClearance: CGFloat {

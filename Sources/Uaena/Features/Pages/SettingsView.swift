@@ -63,11 +63,7 @@ struct SettingsView: View {
             }
 
             Section {
-                SettingsPageLink(page: .uaenaBackground, title: "自定义背景（全局）", systemImage: "photo.on.rectangle.angled")
-                SettingsPageLink(page: .uaenaBackgroundPage("home"), title: "推荐页背景", systemImage: "photo")
-                SettingsPageLink(page: .uaenaBackgroundPage("explore"), title: "探索页背景", systemImage: "photo")
-                SettingsPageLink(page: .uaenaBackgroundPage("xiangsheng"), title: "相声页背景", systemImage: "photo")
-                SettingsPageLink(page: .uaenaBackgroundPage("library"), title: "音乐库背景", systemImage: "photo")
+                SettingsPageLink(page: .uaenaBackground, title: "自定义背景", systemImage: "photo.on.rectangle.angled")
                 SettingsPageLink(page: .uaenaKaraoke, title: "K歌", systemImage: "mic")
                 SettingsPageLink(page: .uaenaEqualizer, title: "音效均衡", systemImage: "slider.horizontal.3")
                 SettingsPageLink(page: .uaenaRecognition, title: "听歌识曲", systemImage: "waveform.and.magnifyingglass")

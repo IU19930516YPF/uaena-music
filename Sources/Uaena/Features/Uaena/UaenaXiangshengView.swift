@@ -149,7 +149,9 @@ private enum UaenaXimalayaAPI {
 private struct UaenaXiangshengGlassCard: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .background(.ultraThinMaterial,
+            .background(.regularMaterial,
+                        in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(Color.white.opacity(0.55),
                         in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -224,7 +226,7 @@ struct UaenaXiangshengView: View {
                         PlayerClearanceSpacer()
                     }
                     .padding(.horizontal, 16)
-                    .padding(.top, 12)
+                    .padding(.top, 20)
                     .padding(.bottom, 8)
                 }
 
@@ -263,6 +265,7 @@ struct UaenaXiangshengView: View {
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .truncationMode(.tail)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right")
@@ -270,6 +273,7 @@ struct UaenaXiangshengView: View {
                 .foregroundStyle(.secondary)
         }
         .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
         .modifier(UaenaXiangshengGlassCard())
         .contentShape(Rectangle())
     }

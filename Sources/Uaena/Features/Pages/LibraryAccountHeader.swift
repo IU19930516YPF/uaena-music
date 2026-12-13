@@ -292,15 +292,20 @@ private struct LibraryAvatarStack: View {
 
     @ViewBuilder
     private func avatar(_ entry: Entry) -> some View {
-        CachedAsyncImage(url: entry.avatarURL.flatMap(URL.init(string:))) { placeholder }
+        CachedAsyncImage(url: entry.avatarURL.flatMap { raw in
+            // 平台头像常回 http:// 或 // 地址，ATS 会拦，统一升 https。
+            let fixed = raw.hasPrefix("//") ? "https:" + raw
+                : raw.hasPrefix("http://") ? "https://" + raw.dropFirst(7) : raw
+            return fixed.isEmpty ? nil : URL(string: fixed)
+        }) { placeholder(entry) }
     }
 
-    private var placeholder: some View {
+    private func placeholder(_ entry: Entry) -> some View {
         ZStack {
-            Rectangle().fill(.quaternary)
-            Image(systemName: "person.fill")
-                .font(.system(size: side * 0.4))
-                .foregroundStyle(.secondary)
+            Rectangle().fill(Theme.accent.opacity(0.18))
+            Text(String(entry.nickname.prefix(1)))
+                .font(.system(size: side * 0.38, weight: .semibold))
+                .foregroundStyle(Theme.accent)
         }
     }
 }

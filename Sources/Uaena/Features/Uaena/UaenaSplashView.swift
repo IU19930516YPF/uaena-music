@@ -16,7 +16,7 @@ enum UaenaSplashTheme: String, CaseIterable {
         switch self {
         case .goldOnBlack: return "黑金 UAENA"
         case .redStick: return "深红应援棒"
-        case .both: return "两个一起"
+        case .both: return "一起"
         case .random: return "随机"
         }
     }
@@ -26,6 +26,11 @@ enum UaenaSplashStore {
     static var theme: UaenaSplashTheme {
         get { UaenaSplashTheme(rawValue: UserDefaults.standard.string(forKey: "uaena.splash.theme") ?? "") ?? .goldOnBlack }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "uaena.splash.theme") }
+    }
+    /// 「一起」的顺序：true=先深红后黑金（默认，黑金在后面），false=先黑金后深红。
+    static var bothRedFirst: Bool {
+        get { UserDefaults.standard.object(forKey: "uaena.splash.bothRedFirst") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "uaena.splash.bothRedFirst") }
     }
     static var enabled: Bool {
         get { UserDefaults.standard.object(forKey: "uaena.splash.enabled") as? Bool ?? true }
@@ -128,12 +133,16 @@ struct UaenaSplashView: View {
             let theme = UaenaSplashStore.theme
             stage = theme == .random
                 ? (Bool.random() ? .goldOnBlack : .redStick)
-                : (theme == .redStick ? .redStick : .goldOnBlack)
+                : theme == .both
+                    ? (UaenaSplashStore.bothRedFirst ? .redStick : .goldOnBlack)
+                    : (theme == .redStick ? .redStick : .goldOnBlack)
             withAnimation(.easeOut(duration: 1.1)) { appeared = true }
             if theme == .both, customImage == nil {
-                // 两个一起：黑金约 1.4 秒后切深红，再约 1.4 秒结束，可跳过。
+                // 一起：默认先深红后黑金（顺序可在开屏设置调整），各约 1.4 秒，可跳过。
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
-                    withAnimation(.easeInOut(duration: 0.35)) { stage = .redStick }
+                    withAnimation(.easeInOut(duration: 0.35)) {
+                        stage = UaenaSplashStore.bothRedFirst ? .goldOnBlack : .redStick
+                    }
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2.8) { onFinish() }
             } else {
@@ -167,6 +176,7 @@ struct UaenaSplashView: View {
 struct UaenaSplashSettingsView: View {
     @State private var theme = UaenaSplashStore.theme
     @State private var enabled = UaenaSplashStore.enabled
+    @State private var bothRedFirst = UaenaSplashStore.bothRedFirst
     @State private var hasCustom = UaenaSplashStore.customImageURL != nil
     #if os(iOS)
     @State private var pickerItem: PhotosPickerItem?
@@ -181,6 +191,13 @@ struct UaenaSplashSettingsView: View {
                     ForEach(UaenaSplashTheme.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .onChange(of: theme) { UaenaSplashStore.theme = $0 }
+                if theme == .both {
+                    Picker("一起的顺序", selection: $bothRedFirst) {
+                        Text("先深红，后黑金").tag(true)
+                        Text("先黑金，后深红").tag(false)
+                    }
+                    .onChange(of: bothRedFirst) { UaenaSplashStore.bothRedFirst = $0 }
+                }
             }
             Section("自定义启动图") {
                 #if os(iOS)

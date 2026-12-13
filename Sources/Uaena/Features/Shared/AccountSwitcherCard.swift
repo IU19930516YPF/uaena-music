@@ -87,7 +87,7 @@ struct SwitcherCard: View {
         .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
         .padding(.horizontal, Theme.Spacing.control)
         .frame(maxWidth: .infinity, minHeight: 60)
-        .foregroundStyle(.white)
+        .foregroundStyle(.primary)
         .background {
             GeometryReader { MusicAccountCardBackground(style: background, size: $0.size) }
         }
@@ -105,15 +105,15 @@ struct SwitcherCard: View {
     private var avatar: some View {
         if identity.isGuest {
             ZStack {
-                Circle().fill(.white.opacity(0.15))
-                Circle().strokeBorder(.white.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                Circle().fill(.primary.opacity(0.08))
+                Circle().strokeBorder(.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                 Image(systemName: "person.fill").font(.system(size: 17)).opacity(0.85)
             }
             .frame(width: Self.avatarSize, height: Self.avatarSize)
         } else {
             CachedAsyncImage(url: identity.avatarURL.flatMap { $0.isEmpty ? nil : URL(string: $0) }) {
                 ZStack {
-                    Circle().fill(.white.opacity(0.25))
+                    Circle().fill(.primary.opacity(0.10))
                     Text(String(identity.nickname.prefix(1))).font(.system(size: 16, weight: .semibold))
                 }
             }

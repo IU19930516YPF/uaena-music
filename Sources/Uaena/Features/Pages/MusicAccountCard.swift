@@ -30,11 +30,20 @@ struct MusicAccountCardBackground: View {
     var body: some View {
         switch style {
         case .flowing(let provider):
-            FlowingMixArtwork(provider: provider, variant: 0, size: size)
+            // 玻璃化：平台色只留淡淡一层，不整行实色块。
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial)
+                LinearGradient(colors: [provider.palette[1], provider.palette[2]], startPoint: .top, endPoint: .bottom)
+                    .opacity(0.28)
+                Color.white.opacity(0.45)
+            }
         case .muted(let provider):
-            LinearGradient(colors: [provider.palette[1], provider.palette[2]], startPoint: .top, endPoint: .bottom)
-                .saturation(0.22)
-                .overlay(Color.black.opacity(0.18))
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial)
+                LinearGradient(colors: [provider.palette[1], provider.palette[2]], startPoint: .top, endPoint: .bottom)
+                    .saturation(0.15).opacity(0.18)
+                Color.white.opacity(0.55)
+            }
         }
     }
 

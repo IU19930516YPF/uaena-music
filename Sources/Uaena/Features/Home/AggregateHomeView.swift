@@ -24,7 +24,7 @@ struct AggregateHomeView: View {
             // The title stays outside the lazy stack: once unloaded it could no
             // longer report that it has scrolled away.
             VStack(alignment: .leading, spacing: HomeLayout.sectionSpacing) {
-                AppTabRootTitleHeader(pageGapBelow: HomeLayout.sectionSpacing + 8)
+                AppTabRootTitleHeader(pageGapBelow: HomeLayout.sectionSpacing + 28)
                 PageSectionStack(spacing: HomeLayout.sectionSpacing) {
                     if mode.browsingProviders.isEmpty {
                         emptyPage
@@ -32,7 +32,7 @@ struct AggregateHomeView: View {
                         AggregateFeaturedRow(slots: slots, resetKey: providerKey)
                             .equatable()
                             .pageSection(kind: "home-featured", estimatedHeight: 380)
-                            .pageHeaderTopPadding(8)
+                            .pageHeaderTopPadding(20)
                         // One flat list, one view per section: platforms that expand into a
                         // changing number of rows make the lazy stack lose track of its rows.
                         ForEach(AggregateSection.all(in: model.homes, featured: featured)) { section in

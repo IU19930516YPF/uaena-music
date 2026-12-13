@@ -31,7 +31,7 @@ struct QishuiScenesModule: View {
 /// changes re-render only this shelf, and only when the shown scene actually
 /// changes — not on every PlayerService publish.
 private struct QishuiSceneShelf: View {
-    private static let rows = 4
+    private var rows: Int { scenes.count <= 4 ? 1 : 4 }
     private static let spacing: CGFloat = 10
 
     let scenes: [QishuiListeningScene]
@@ -50,7 +50,7 @@ private struct QishuiSceneShelf: View {
     }
 
     private var height: CGFloat {
-        let rows = CGFloat(isLoading ? Self.rows : min(scenes.count, Self.rows))
+        let rows = CGFloat(isLoading ? rows : min(scenes.count, rows))
         return rows * ListeningModeCard.side * scale + (rows - 1) * Self.spacing
     }
 
@@ -68,14 +68,14 @@ private struct QishuiSceneShelf: View {
     }
 
     private var shelf: some View {
-        let columns = (scenes.count + Self.rows - 1) / Self.rows
+        let columns = (scenes.count + rows - 1) / rows
         return HorizontalPagingScrollView(itemCount: columns, resetKey: scenes.first?.id, pageSize: 10,
                                           horizontalInset: Theme.Layout.contentInset,
                                           spacing: Self.spacing, paginatesLocally: false) { visibleCount in
             LazyHStack(alignment: .top, spacing: Self.spacing) {
                 ForEach(0..<visibleCount, id: \.self) { column in
                     VStack(spacing: Self.spacing) {
-                        ForEach(scenes.dropFirst(column * Self.rows).prefix(Self.rows)) { scene in card(scene) }
+                        ForEach(scenes.dropFirst(column * rows).prefix(rows)) { scene in card(scene) }
                     }
                 }
             }
@@ -90,12 +90,12 @@ private struct QishuiSceneShelf: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: Self.spacing) {
                 VStack(spacing: Self.spacing) {
-                    ForEach(scenes.prefix(Self.rows)) { scene in card(scene) }
-                    ForEach(0..<max(0, Self.rows - scenes.count), id: \.self) { _ in skeleton }
+                    ForEach(scenes.prefix(rows)) { scene in card(scene) }
+                    ForEach(0..<max(0, rows - scenes.count), id: \.self) { _ in skeleton }
                 }
                 ForEach(0..<9, id: \.self) { _ in
                     VStack(spacing: Self.spacing) {
-                        ForEach(0..<Self.rows, id: \.self) { _ in skeleton }
+                        ForEach(0..<rows, id: \.self) { _ in skeleton }
                     }
                 }
             }
