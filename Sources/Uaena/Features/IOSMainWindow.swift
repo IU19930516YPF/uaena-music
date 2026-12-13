@@ -842,7 +842,6 @@ public struct IOSMainWindow: View {
     @State private var chromeMerged = false
     @State private var chromeMergeGeneration = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
 
     @State private var showLogin = false
     @State private var homePath: [Destination] = []
