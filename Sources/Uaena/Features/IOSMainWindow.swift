@@ -910,7 +910,6 @@ public struct IOSMainWindow: View {
                 IOSUpdaterSheet()
             }
             .loginSheet(isPresented: $showLogin)
-            .modifier(FirstLaunchOnboarding())
             .modifier(PlayerChromeTopOverlay(toasts: toasts))
             .animation(.spring(duration: 0.3), value: toasts.current)
     }

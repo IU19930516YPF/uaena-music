@@ -320,11 +320,9 @@ private struct SyncSettingsPage: View {
 }
 
 private struct AboutSettingsPage: View {
-    @State private var showsDisclaimer = false
 
     var body: some View {
-        SettingsPageForm { AboutSections(showsDisclaimer: $showsDisclaimer) }
-            .sheet(isPresented: $showsDisclaimer) { DisclaimerView() }
+        SettingsPageForm { AboutSections() }
             .settingsPageTitle("关于")
     }
 }

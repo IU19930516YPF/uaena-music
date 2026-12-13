@@ -1,9 +1,7 @@
 import SwiftUI
 
-/// Product information, updates, project links and notices: the content of
-/// Settings › 关于. The disclaimer sheet is hosted on the Form by the caller.
+/// Product information, updates and project links: Settings › 关于.
 struct AboutSections: View {
-    @Binding var showsDisclaimer: Bool
     private let info = AppAboutInfo()
 
     var body: some View {
@@ -33,14 +31,6 @@ struct AboutSections: View {
                 AboutLinkRow(title: "版本发布", systemImage: "shippingbox", detail: nil, url: url)
             }
 
-            Button {
-                showsDisclaimer = true
-            } label: {
-                Label("查看完整免责声明", systemImage: "exclamationmark.shield")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
         } header: {
             SettingsPageHeader("关于")
         } footer: {

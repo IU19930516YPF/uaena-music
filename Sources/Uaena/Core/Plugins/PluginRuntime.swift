@@ -750,7 +750,7 @@ final class PluginRuntime: @unchecked Sendable {
                 let script = args.count > 1 ? args[1].toString() : nil
                 var evaluateArguments: [String: Any] = [:]
                 if name == "ui.page.evaluate", args.count > 2,
-                   let raw = args[2]?.toDictionary() as? [String: Any],
+                   let raw = args[2].toDictionary() as? [String: Any],
                    let data = try? JSONSerialization.data(withJSONObject: raw),
                    let clean = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
                     evaluateArguments = clean

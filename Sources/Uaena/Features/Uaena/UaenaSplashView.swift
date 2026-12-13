@@ -82,7 +82,7 @@ struct UaenaSplashView: View {
         ZStack {
             if let customImage {
                 customImage.resizable().scaledToFill().ignoresSafeArea()
-                bottomBar(left: "Uaena Music · 自定义启动图", light: true)
+                bottomBar(left: "Uaena Music · 只为知恩", light: true)
             } else if stage == .redStick {
                 // 亮红段（网易云式）：亮红底、中间只放白色 Logo 本身、无图标框。
                 Color(red: 0.902, green: 0, blue: 0.149).ignoresSafeArea()
@@ -112,7 +112,7 @@ struct UaenaSplashView: View {
                 .opacity(appeared ? 1 : 0.1)
                 .blur(radius: appeared ? 0 : 7)
                 .scaleEffect(appeared ? 1 : 0.96)
-                bottomBar(left: "Uaena Music · 自定义启动图", light: false)
+                bottomBar(left: "Uaena Music · 只为知恩", light: false)
             }
         }
         .onAppear { start() }
