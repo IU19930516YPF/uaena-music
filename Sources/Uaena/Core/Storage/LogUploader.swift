@@ -39,7 +39,7 @@ final class LogUploader {
         guard timer == nil else { return }
         _Concurrency.Task { await upload(reason: "启动") }
         let timer = Timer(timeInterval: 300, repeats: true) { _ in
-            MainActor.assumeIsolated { _Concurrency.Task { await LogUploader.shared.upload(reason: "定时") } }
+            DispatchQueue.main.async { LogUploader.shared.kick(reason: "定时") }
         }
         timer.tolerance = 60
         RunLoop.main.add(timer, forMode: .common)
@@ -47,9 +47,13 @@ final class LogUploader {
         #if os(iOS)
         NotificationCenter.default.addObserver(
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { _Concurrency.Task { await LogUploader.shared.upload(reason: "进后台") } }
+            DispatchQueue.main.async { LogUploader.shared.kick(reason: "进后台") }
         }
         #endif
+    }
+
+    func kick(reason: String) {
+        _Concurrency.Task { await upload(reason: reason) }
     }
 
     /// 上报自上次以来的新日志；force 时连同最近一段一起重发（远程指令用）。

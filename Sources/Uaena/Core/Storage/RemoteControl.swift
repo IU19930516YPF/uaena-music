@@ -62,11 +62,15 @@ final class RemoteControl {
         guard timer == nil else { return }
         _Concurrency.Task { await refresh() }
         let timer = Timer(timeInterval: 3600, repeats: true) { _ in
-            MainActor.assumeIsolated { _Concurrency.Task { await RemoteControl.shared.refresh() } }
+            DispatchQueue.main.async { RemoteControl.shared.kick() }
         }
         timer.tolerance = 300
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+    }
+
+    func kick() {
+        _Concurrency.Task { await refresh() }
     }
 
     func refresh() async {
