@@ -128,7 +128,7 @@ struct UaenaEqualizerView: View {
                         .buttonStyle(.bordered)
                     }
                     .padding(16)
-                    .containerRelativeFrame(.horizontal)
+                    .frame(maxWidth: .infinity)
                 }
                 .clipped()
             }

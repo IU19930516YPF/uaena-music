@@ -1692,10 +1692,8 @@ private struct NativeTabBarVisibility: UIViewRepresentable {
             // 0.6.5 的 configureWithTransparentBackground 覆盖了 iOS 26 系统
             // 液态玻璃胶囊，真机表现为实色灰底栏且不收缩合并；清掉覆盖，
             // 交回系统原生玻璃与 tabBarMinimizeBehavior(.onScrollDown)。
-            if tabs.tabBar.standardAppearance != nil { tabs.tabBar.standardAppearance = nil }
-            if tabs.tabBar.scrollEdgeAppearance != nil { tabs.tabBar.scrollEdgeAppearance = nil }
-            tabs.tabBar.backgroundColor = nil
-            tabs.tabBar.isTranslucent = true
+            // 不触碰 standard/scrollEdge appearance 与 backgroundColor：
+            // 系统原生液态玻璃胶囊原样保留。
         }
 
         private static func tabBarController(in controller: UIViewController) -> UITabBarController? {

@@ -222,10 +222,9 @@ struct UaenaXiangshengView: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 20)
                     .padding(.bottom, 8)
-                    .containerRelativeFrame(.horizontal)
+                    .frame(maxWidth: .infinity)
                     .appTabRootTitleLift(pageTopPadding: 20)
                 }
-                .scrollClipDisabled(false)
                 .clipped()
 
             }
@@ -368,7 +367,7 @@ private struct UaenaXiangshengTracksView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
                 .padding(.bottom, 8)
-                .containerRelativeFrame(.horizontal)
+                .frame(maxWidth: .infinity)
             }
             .clipped()
 
