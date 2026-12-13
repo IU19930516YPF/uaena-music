@@ -72,3 +72,8 @@
 - 相声顶部透明：改 appTabRootNavigationTitle+AppTabRootTitleHeader 与其他 tab 一致，导航栏背景隐藏跟随全局图；曲目页 inline 标题+透明栏。音效/K歌/识曲/开屏弹窗页 inline 标题+透明导航栏，标题不重叠不留白带。
 - 喜马拉雅登录入口从设置页去掉，只保留相声页顶部登录行。
 - 底部彻底整改：0.6.5 给 tabBar 设 configureWithTransparentBackground 覆盖 iOS 26 系统液态玻璃胶囊，真机实色灰且不收缩；改为清掉 standard/scrollEdge appearance 覆盖、交回系统原生高透明玻璃与 tabBarMinimizeBehavior(.onScrollDown) 滑动合并/静止分开，迷你条原生 accessory 无自带填充。
+
+## 0.6.7（构建 109）
+- 底部滑动合并真机仍没有，查根因：原生 tabViewBottomAccessory/tabBarMinimizeBehavior(.onScrollDown) 已编进包（Xcode 26.3 / Swift 6.2、部署目标 iOS 16、#available(iOS 26) 分支、迷你条确为 accessory），但页面为 NavigationStack+自定义背景层，系统找不到可驱动 minimize 的滚动视图，真机滑动不收缩。
+- 改自绘实现（全 iPhone 版本一致，不再走原生 TabView）：customTabInterface 监听纵向滚动手势，向上滑（看下方内容）时迷你条与底栏弹簧动画合并为一排——左当前 tab 圆钮、中迷你条胶囊、右音乐库圆钮，高透明液态玻璃；向下滑或松手静止约 1.1 秒后分开恢复迷你条+四 tab 底栏。点圆钮展开并切 tab/回顶。
+- 五插件+20 音源预置不变；旧 uaena-music 仓不动；coda-build 保持公开待用户确认后转私密。

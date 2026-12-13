@@ -838,6 +838,9 @@ public struct IOSMainWindow: View {
     /// gave it: with the computed `tabSelection` the Now Playing zoom lost the mini
     /// player as its source (see `iOS26TabInterface`).
     @State private var nativeTab: IOSTab = .home
+    /// 自绘底部合并（0.6.7）：原生 tabBarMinimizeBehavior 真机不触发，改为监听滚动手势。
+    @State private var chromeMerged = false
+    @State private var chromeMergeGeneration = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var showLogin = false
@@ -1077,19 +1080,11 @@ public struct IOSMainWindow: View {
 
     @ViewBuilder
     private var tabInterface: some View {
-        #if compiler(>=6.2)
-        // iOS 26 原生收缩特效（用户 2026-12-13 定）：静止时迷你条在上、
-        // 底栏在下分开；滑动页面时底栏收缩、迷你条并入成一个胶囊，
-        // 左右露出当前 tab 与音乐库圆钮。系统原生动画顺滑不跳位；
-        // 低版本回退固定式自定义底栏。
-        if #available(iOS 26.0, *) {
-            iOS26TabInterface
-        } else {
-            customTabInterface
-        }
-        #else
+        // 0.6.7 根因：原生 tabViewBottomAccessory/tabBarMinimizeBehavior 已编进包
+        // （Xcode 26.3、部署目标 iOS 16、#available(iOS 26) 分支），但真机滑动不收缩——
+        // 页面是 NavigationStack+自定义背景层，系统找不到可驱动 minimize 的滚动视图。
+        // 改自绘：customTabInterface 监听纵向滚动手势，滑动合并、静止分开，全版本一致。
         customTabInterface
-        #endif
     }
 
     #if compiler(>=6.2)
@@ -1165,10 +1160,21 @@ public struct IOSMainWindow: View {
             }
             // Changes made under Cover Flow's own row push follow at once.
             .onChange(of: selectedTab) { pagerTab = $0 }
+            .simultaneousGesture(chromeMergeGesture)
 
             if !isPhoneLandscape {
-                legacyBottomBar
-                    .padding(.bottom, 6)
+                Group {
+                    if chromeMerged {
+                        mergedBottomBar
+                            .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .bottom)))
+                    } else {
+                        legacyBottomBar
+                            .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
+                    }
+                }
+                .padding(.bottom, 6)
+                .animation(reduceMotion ? .easeOut(duration: 0.15)
+                           : .spring(response: 0.38, dampingFraction: 0.82), value: chromeMerged)
             }
         }
     }
@@ -1184,6 +1190,61 @@ public struct IOSMainWindow: View {
                 .frame(height: Theme.Layout.FloatingChrome.tabBarHeight)
         }
         .padding(.horizontal, Theme.Layout.FloatingChrome.horizontalMargin)
+    }
+
+    /// 滑动合并态：左当前 tab 圆钮 + 中迷你条胶囊 + 右音乐库圆钮，高透明玻璃。
+    private var mergedBottomBar: some View {
+        HStack(spacing: 8) {
+            chromeCircleButton(tab: selectedTab)
+            IOSMiniPlayerBar(presentation: .compactOverlay)
+                .frame(height: 52)
+                .nowPlayingTransitionSource(in: nowPlayingTransition)
+            chromeCircleButton(tab: .library)
+        }
+        .padding(.horizontal, Theme.Layout.FloatingChrome.horizontalMargin)
+    }
+
+    private func chromeCircleButton(tab: IOSTab) -> some View {
+        let item = IOSTab.barItems.first { $0.tab == tab } ?? IOSTab.barItems[0]
+        return Button {
+            setChromeMerged(false)
+            if tab == selectedTab { popToRoot(tab) } else { tabSelection.wrappedValue = tab }
+        } label: {
+            TabBarItemLabel(title: nil, icon: item.icon, isSelected: tab == selectedTab,
+                            metrics: .init(iconSize: 24, libraryIconSize: 27, titleSize: 10, spacing: 0))
+                .frame(width: 52, height: 52)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(item.title))
+        .modifier(FloatingGlassSurface(shape: Circle(), interactive: true))
+    }
+
+    private var chromeMergeGesture: some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { value in
+                guard !isPhoneLandscape else { return }
+                let dy = value.translation.height
+                guard abs(dy) > abs(value.translation.width) else { return }
+                if dy < -18 { setChromeMerged(true) }
+                else if dy > 36 { setChromeMerged(false) }
+            }
+            .onEnded { _ in
+                // 静止分开：松手后稍等惯性滚动，再展开。
+                chromeMergeGeneration += 1
+                let generation = chromeMergeGeneration
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) {
+                    if generation == chromeMergeGeneration { setChromeMerged(false) }
+                }
+            }
+    }
+
+    private func setChromeMerged(_ merged: Bool) {
+        guard chromeMerged != merged else { return }
+        withAnimation(reduceMotion ? .easeOut(duration: 0.15)
+                      : .spring(response: 0.38, dampingFraction: 0.82)) {
+            chromeMerged = merged
+        }
     }
 
     /// With the title bar hidden in landscape, pages below the root still need a way back.
