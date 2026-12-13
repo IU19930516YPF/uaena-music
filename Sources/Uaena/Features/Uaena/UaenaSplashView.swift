@@ -4,8 +4,8 @@ import PhotosUI
 import UIKit
 #endif
 
-/// Uaena Music 开屏：黑底金色 UAENA 大字浮现（主主题），或深红底白应援棒
-/// （备选主题），右下跳过，短暂展示后自动进首页；支持自定义开屏图。
+/// Uaena Music 开屏（网易云节奏）：亮红底白 Logo 约 1.4 秒 → 纯黑底金色
+/// UAENA 大字+光扫+倒影约 3 秒，左下小字、右下纯文字跳过；支持自定义开屏图。
 /// 开屏只是覆盖层，首页在底下并行加载，不阻塞启动。
 enum UaenaSplashTheme: String, CaseIterable {
     case goldOnBlack
@@ -70,96 +70,148 @@ struct UaenaSplashView: View {
     let onFinish: () -> Void
     @State private var appeared = false
     @State private var customImage: Image?
-    /// 本次启动实际显示的主题：随机在出现时抽定，两个一起先黑金后深红。
+    /// 本次启动实际显示的主题：随机在出现时抽定，一起默认先亮红后黑金。
     @State private var stage: UaenaSplashTheme = .goldOnBlack
+    /// 黑金光扫进度 0→1（斜扫过字母，倒影同步）。
+    @State private var sweep: CGFloat = 0
+    /// 倒影呼吸明暗。
+    @State private var reflectionGlow = false
+    @State private var finished = false
 
     var body: some View {
         ZStack {
             if let customImage {
                 customImage.resizable().scaledToFill().ignoresSafeArea()
+                bottomBar(left: "Uaena Music · 自定义启动图", light: true)
             } else if stage == .redStick {
-                Color(red: 0.45, green: 0.02, blue: 0.05).ignoresSafeArea()
-                VStack(spacing: 28) {
-                    Image("UaenaLogo").resizable().scaledToFit()
-                        .frame(width: 150, height: 150)
-                        .clipShape(RoundedRectangle(cornerRadius: 34))
-                        .opacity(appeared ? 1 : 0)
-                        .scaleEffect(appeared ? 1 : 0.92)
-                    Text("Uaena Music · 只为知恩")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.92))
-                }
+                // 亮红段（网易云式）：亮红底、中间只放白色 Logo 本身、无图标框。
+                Color(red: 0.902, green: 0, blue: 0.149).ignoresSafeArea()
+                Image("UaenaLogoWhite").resizable().scaledToFit()
+                    .frame(width: 168, height: 168)
+                    .shadow(color: .white.opacity(appeared ? 0.35 : 0), radius: appeared ? 26 : 4)
+                    .opacity(appeared ? 1 : 0)
+                    .scaleEffect(appeared ? 1 : 0.9)
+                    .offset(y: -30)
+                bottomBar(left: "Uaena Music · 只为知恩", light: true)
             } else {
+                // 黑金段：纯黑底不透首页，金字更大居中偏上，倒影渐隐+波纹呼吸。
                 Color.black.ignoresSafeArea()
-                VStack(spacing: 6) {
-                    goldText
-                    goldText
+                VStack(spacing: 2) {
+                    goldText(sweeping: true)
+                    goldText(sweeping: true)
                         .scaleEffect(x: 1, y: -1)
-                        .opacity(0.28)
-                        .mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom))
-                        .frame(height: 44)
+                        .opacity(reflectionGlow ? 0.34 : 0.22)
+                        .blur(radius: 1.2)
+                        .mask(LinearGradient(colors: [.clear, .black.opacity(0.9)],
+                                             startPoint: .top, endPoint: .bottom))
+                        .frame(height: 52)
                         .clipped()
+                        .offset(x: reflectionGlow ? 1.5 : -1.5)
                 }
-                .opacity(appeared ? 1 : 0.15)
-                .blur(radius: appeared ? 0 : 6)
-                VStack {
-                    Spacer()
-                    HStack {
-                        Text("Uaena Music · 自定义启动图")
-                            .font(.system(size: 13))
-                            .foregroundStyle(.white.opacity(0.55))
-                        Spacer()
-                    }
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 36)
-                }
-            }
-            VStack {
-                Spacer()
-                HStack {
-                    Spacer()
-                    Button("跳过") { onFinish() }
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 16).padding(.vertical, 8)
-                        .background(.white.opacity(0.18), in: Capsule())
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 30)
+                .offset(y: -70)
+                .opacity(appeared ? 1 : 0.1)
+                .blur(radius: appeared ? 0 : 7)
+                .scaleEffect(appeared ? 1 : 0.96)
+                bottomBar(left: "Uaena Music · 自定义启动图", light: false)
             }
         }
-        .onAppear {
-            loadCustomImage()
-            let theme = UaenaSplashStore.theme
-            stage = theme == .random
-                ? (Bool.random() ? .goldOnBlack : .redStick)
-                : theme == .both
-                    ? (UaenaSplashStore.bothRedFirst ? .redStick : .goldOnBlack)
-                    : (theme == .redStick ? .redStick : .goldOnBlack)
-            withAnimation(.easeOut(duration: 1.1)) { appeared = true }
-            if theme == .both, customImage == nil {
-                // 一起：默认先深红后黑金（顺序可在开屏设置调整），各约 1.4 秒，可跳过。
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
-                    withAnimation(.easeInOut(duration: 0.35)) {
-                        stage = UaenaSplashStore.bothRedFirst ? .goldOnBlack : .redStick
-                    }
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 2.8) { onFinish() }
-            } else {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { onFinish() }
+        .onAppear { start() }
+    }
+
+    /// 左下小字 + 右下纯文字跳过（无胶囊底）。
+    private func bottomBar(left: String, light: Bool) -> some View {
+        VStack {
+            Spacer()
+            HStack(alignment: .bottom) {
+                Text(left)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(.white.opacity(light ? 0.85 : 0.55))
+                Spacer()
+                Button("跳过") { finish() }
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .contentShape(Rectangle())
             }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 34)
         }
     }
 
-    private var goldText: some View {
+    /// 金字 + 斜光扫（mask 裁切在字母内，约 1 秒扫过）。
+    private func goldText(sweeping: Bool) -> some View {
         Text("UAENA")
-            .font(.system(size: 64, weight: .bold, design: .serif))
-            .kerning(6)
+            .font(.system(size: 76, weight: .bold, design: .serif))
+            .kerning(7)
             .foregroundStyle(LinearGradient(
-                colors: [Color(red: 0.98, green: 0.87, blue: 0.55),
-                         Color(red: 0.83, green: 0.64, blue: 0.25),
+                colors: [Color(red: 0.99, green: 0.90, blue: 0.60),
+                         Color(red: 0.85, green: 0.66, blue: 0.27),
                          Color(red: 0.55, green: 0.40, blue: 0.12)],
                 startPoint: .top, endPoint: .bottom))
+            .overlay {
+                if sweeping {
+                    GeometryReader { geo in
+                        LinearGradient(colors: [.clear, .white.opacity(0.85), .clear],
+                                       startPoint: .leading, endPoint: .trailing)
+                            .frame(width: geo.size.width * 0.45)
+                            .rotationEffect(.degrees(18))
+                            .offset(x: -geo.size.width * 0.6 + sweep * geo.size.width * 1.7)
+                    }
+                    .mask(
+                        Text("UAENA")
+                            .font(.system(size: 76, weight: .bold, design: .serif))
+                            .kerning(7)
+                    )
+                    .allowsHitTesting(false)
+                }
+            }
+    }
+
+    private func finish() {
+        guard !finished else { return }
+        finished = true
+        onFinish()
+    }
+
+    private func start() {
+        loadCustomImage()
+        let theme = UaenaSplashStore.theme
+        stage = theme == .random
+            ? (Bool.random() ? .goldOnBlack : .redStick)
+            : theme == .both
+                ? (UaenaSplashStore.bothRedFirst ? .redStick : .goldOnBlack)
+                : (theme == .redStick ? .redStick : .goldOnBlack)
+        playStage()
+        if customImage != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { finish() }
+        } else if theme == .both {
+            // 一起：亮红约 1.4 秒 → 黑金约 3 秒（顺序可调），总约 4.4 秒，可跳过。
+            let firstDuration = stage == .redStick ? 1.4 : 3.0
+            let secondDuration = stage == .redStick ? 3.0 : 1.4
+            DispatchQueue.main.asyncAfter(deadline: .now() + firstDuration) {
+                guard !finished else { return }
+                withAnimation(.easeInOut(duration: 0.35)) {
+                    stage = UaenaSplashStore.bothRedFirst ? .goldOnBlack : .redStick
+                }
+                playStage()
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + firstDuration + secondDuration) { finish() }
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + (stage == .redStick ? 1.4 : 3.0)) { finish() }
+        }
+    }
+
+    /// 每段入场：浮现缩放；黑金段金字浮现后光扫约 1 秒、倒影呼吸。
+    private func playStage() {
+        appeared = false
+        sweep = 0
+        withAnimation(.easeOut(duration: stage == .redStick ? 0.85 : 0.9)) { appeared = true }
+        if stage == .goldOnBlack {
+            withAnimation(.easeInOut(duration: 1.0).delay(0.55)) { sweep = 1 }
+            reflectionGlow = false
+            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true).delay(0.4)) {
+                reflectionGlow = true
+            }
+        }
     }
 
     private func loadCustomImage() {

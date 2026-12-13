@@ -12,6 +12,7 @@ struct NowPlayingQualityControl: View {
     @State private var bubbleOptions: [AudioQualityOption] = []
     @State private var bubbleLoading = false
     @State private var bubbleError: String?
+    @State private var bubbleShowsSources = false
 
     private var currentQuality: AudioQuality? {
         player.servedQuality.flatMap(AudioQuality.init(rawValue:))
@@ -134,7 +135,10 @@ struct NowPlayingQualityControl: View {
                 .modifier(QualityBubblePresentation())
         }
         .onChange(of: showBubble) { shown in
-            if shown { Task { await loadBubbleOptions() } }
+            if shown {
+                bubbleShowsSources = false
+                Task { await loadBubbleOptions() }
+            }
         }
     }
 
@@ -197,7 +201,31 @@ struct NowPlayingQualityControl: View {
         }
     }
 
+    @ViewBuilder
     private var qualityBubble: some View {
+        if bubbleShowsSources, let track = player.currentTrack {
+            BubbleSourceList(track: track,
+                             onBack: { bubbleShowsSources = false },
+                             onClose: { showBubble = false },
+                             onPickOfficial: { quality in chooseBubble(quality) },
+                             onPickPlatform: { id, quality in
+                                 showBubble = false
+                                 Task { await player.switchSource(to: .platform(id, quality)) }
+                             },
+                             onPickCustom: { pin in
+                                 showBubble = false
+                                 Task { await player.switchSource(to: .custom(pin)) }
+                             },
+                             onOpenFullPicker: {
+                                 showBubble = false
+                                 Self.openSourcePicker(player: player)
+                             })
+        } else {
+            qualityBubbleList
+        }
+    }
+
+    private var qualityBubbleList: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(bubblePlatformName)
                 .font(.system(size: 13, weight: .semibold))
@@ -266,8 +294,7 @@ struct NowPlayingQualityControl: View {
             Divider().overlay(Color.white.opacity(0.15))
                 .padding(.top, 6)
             Button {
-                showBubble = false
-                Self.openSourcePicker(player: player)
+                bubbleShowsSources = true
             } label: {
                 HStack {
                     Text("切换音源")
@@ -286,6 +313,196 @@ struct NowPlayingQualityControl: View {
         }
         .frame(width: 250)
         .background(Color.black.opacity(0.72))
+    }
+}
+
+/// 气泡二级「切换音源」：各平台与自定义音源逐行列出，可用数实时涨
+/// （平台档位数 + 自定义音源查到的可用行数），当前音源打勾，点行即切。
+private struct BubbleSourceList: View {
+    let track: Track
+    let onBack: () -> Void
+    let onClose: () -> Void
+    let onPickOfficial: (AudioQuality) -> Void
+    let onPickPlatform: (AudioSourceID, AudioQuality) -> Void
+    let onPickCustom: (CustomSourcePin) -> Void
+    let onOpenFullPicker: () -> Void
+
+    @EnvironmentObject private var player: PlayerService
+    @StateObject private var search: DownloadSourceSearch
+    @State private var platformOptions: [AudioSourceID: [AudioQualityOption]] = [:]
+    @State private var officialOptions: [AudioQualityOption] = []
+
+    init(track: Track, onBack: @escaping () -> Void, onClose: @escaping () -> Void,
+         onPickOfficial: @escaping (AudioQuality) -> Void,
+         onPickPlatform: @escaping (AudioSourceID, AudioQuality) -> Void,
+         onPickCustom: @escaping (CustomSourcePin) -> Void,
+         onOpenFullPicker: @escaping () -> Void) {
+        self.track = track
+        self.onBack = onBack
+        self.onClose = onClose
+        self.onPickOfficial = onPickOfficial
+        self.onPickPlatform = onPickPlatform
+        self.onPickCustom = onPickCustom
+        self.onOpenFullPicker = onOpenFullPicker
+        _search = StateObject(wrappedValue: DownloadSourceSearch(track: track))
+    }
+
+    private var otherPlatformIDs: [AudioSourceID] {
+        AggregateMode.shared.browsingProviders
+            .filter { $0 != track.provider }
+            .compactMap(AudioSourceID.init(platform:))
+    }
+
+    private func bestQuality(_ options: [AudioQualityOption]) -> AudioQuality? {
+        options.filter(\.isPlayable)
+            .max { DownloadSourceSearch.rank($0.quality) < DownloadSourceSearch.rank($1.quality) }?.quality
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Button { onBack() } label: {
+                    HStack(spacing: 2) {
+                        Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold))
+                        Text("返回").font(.system(size: 13))
+                    }
+                    .foregroundStyle(.white.opacity(0.85))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Spacer()
+                Text("切换音源")
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.92))
+                Spacer()
+                Button { onClose() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 14)
+            .padding(.bottom, 8)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    // 官方平台
+                    sourceRow(name: track.provider.name,
+                              count: officialOptions.filter(\.isPlayable).count,
+                              isCurrent: player.currentExternalSourceID == nil && !player.playsDownloadedCopy,
+                              enabled: bestQuality(officialOptions) != nil) {
+                        if let quality = bestQuality(officialOptions) { onPickOfficial(quality) }
+                    }
+                    // 其他平台
+                    ForEach(otherPlatformIDs, id: \.self) { id in
+                        let options = platformOptions[id] ?? []
+                        sourceRow(name: id.displayName,
+                                  count: options.filter(\.isPlayable).count,
+                                  isCurrent: player.currentExternalSourceID == id,
+                                  enabled: bestQuality(options) != nil) {
+                            if let quality = bestQuality(options) { onPickPlatform(id, quality) }
+                        }
+                    }
+                    // 自定义音源（可用数随查询实时涨）
+                    ForEach(search.sources) { source in
+                        let foundRows = source.platforms.flatMap(\.rows).filter {
+                            if case .found? = $0.result { return true }
+                            return false
+                        }
+                        let bestRow = foundRows.max {
+                            DownloadSourceSearch.rank(CustomSourcePin.quality(token: $0.pin.token))
+                                < DownloadSourceSearch.rank(CustomSourcePin.quality(token: $1.pin.token))
+                        }
+                        sourceRow(name: source.name,
+                                  count: foundRows.count,
+                                  isCurrent: player.pinnedSource?.pin.sourceID == source.id,
+                                  enabled: bestRow != nil) {
+                            if let bestRow { onPickCustom(bestRow.pin) }
+                        }
+                    }
+                    if search.isSearching {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.mini).tint(.white)
+                            Text("正在查询各音源…")
+                                .font(.system(size: 12))
+                                .foregroundStyle(.white.opacity(0.55))
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(height: 36)
+                    }
+                }
+            }
+            .frame(maxHeight: 320)
+
+            Divider().overlay(Color.white.opacity(0.15)).padding(.top, 6)
+            Button { onOpenFullPicker() } label: {
+                HStack {
+                    Text("音源优选")
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.92))
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.5))
+                }
+                .padding(.horizontal, 16)
+                .frame(height: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(width: 250)
+        .background(Color.black.opacity(0.72))
+        .task { await loadPlatforms() }
+        .onAppear { search.start() }
+        .onDisappear { search.cancel() }
+    }
+
+    private func sourceRow(name: String, count: Int, isCurrent: Bool, enabled: Bool,
+                           action: @escaping () -> Void) -> some View {
+        Button { if !isCurrent { action() } } label: {
+            HStack(spacing: 8) {
+                Text(name)
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .lineLimit(1)
+                Spacer(minLength: 12)
+                Text(count > 0 ? "\(count) 个可用" : "查询中")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .monospacedDigit()
+                if isCurrent {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.red)
+                }
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 42)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled && !isCurrent)
+        .opacity(enabled || isCurrent ? 1 : 0.55)
+    }
+
+    private func loadPlatforms() async {
+        if let options = try? await MusicLibrary.songAudioQualityOptions(id: track.id) {
+            officialOptions = AudioQualityOption.unified(options)
+        }
+        await withTaskGroup(of: (AudioSourceID, [AudioQualityOption]).self) { group in
+            for id in otherPlatformIDs {
+                group.addTask {
+                    (id, (try? await AudioSourceResolver.qualityOptions(for: track, source: id)) ?? [])
+                }
+            }
+            for await (id, options) in group {
+                platformOptions[id] = options
+            }
+        }
     }
 }
 
@@ -393,6 +610,7 @@ private struct AutoMixWaveformPulse: ViewModifier {
     @State private var bubbleOptions: [AudioQualityOption] = []
     @State private var bubbleLoading = false
     @State private var bubbleError: String?
+    @State private var bubbleShowsSources = false
     @State private var dimmed = false
 
     @ViewBuilder

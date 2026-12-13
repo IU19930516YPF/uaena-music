@@ -6,14 +6,22 @@ struct DownloadSourceRequest: Identifiable {
     let track: Track
 }
 
-/// The sheet a single-song download opens: every enabled custom source on
-/// each platform and tier it supports, with what is already known of each.
-/// Opening it asks nothing; the user asks for a row or for the rest.
+/// The sheet a single-song download opens, in the recording's dark-card
+/// style: 已缓存 first, then the official platform's tiers (约大小/已下载勾),
+/// then third-party sources behind 一键查询, each expandable to its tiers
+/// with real size/format and the 最佳 mark. Opening asks the official
+/// platform only; third-party rows are asked on 一键查询 or per row.
 struct DownloadSourcePicker: View {
     let track: Track
     @StateObject private var search: DownloadSourceSearch
-    @ObservedObject private var settings = SettingsManager.shared
     @Environment(\.dismiss) private var dismiss
+    @State private var official: [AudioQualityOption] = []
+    @State private var officialLoading = true
+    @State private var cachedQuality: AudioQuality?
+    @State private var cachedSizeText: String?
+    @State private var cachedFormat: String?
+    @State private var downloadedQualities: Set<AudioQuality> = []
+    @State private var expanded: Set<String> = []
 
     init(track: Track) {
         self.track = track
@@ -22,55 +30,355 @@ struct DownloadSourcePicker: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(track.name).font(.headline).lineLimit(2)
-                        Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                        Text(track.name).font(.headline).foregroundStyle(.white).lineLimit(2)
+                        Text(subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.55)).lineLimit(2)
                     }
-                    .padding(.vertical, 2)
-                }
-                Section {
-                    Button { download(quality: settings.preferredDownloadQuality) } label: {
-                        LabeledContent("自动选择音源", value: settings.preferredDownloadQuality.displayName)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+                    .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                    if let cachedQuality {
+                        sectionTitle("已缓存")
+                        card {
+                            tierRow(quality: cachedQuality,
+                                    sizeText: cachedSizeText,
+                                    format: cachedFormat,
+                                    trailing: downloadedQualities.contains(cachedQuality) ? "已下载" : "已缓存",
+                                    checked: true) {
+                                if !downloadedQualities.contains(cachedQuality) {
+                                    download(quality: cachedQuality)
+                                }
+                            }
+                        }
+                        Text("直接保存已缓存的音频文件到本地，无需重新下载。")
+                            .font(.footnote).foregroundStyle(.white.opacity(0.45))
+                    }
+
+                    sectionTitle("官方音源 · \(track.provider.name)")
+                    card {
+                        if officialLoading {
+                            HStack(spacing: 8) {
+                                ProgressView().controlSize(.small).tint(.white)
+                                Text("正在获取音质…").foregroundStyle(.white.opacity(0.6))
+                            }
+                            .padding(.horizontal, 14).frame(height: 48)
+                        } else if official.isEmpty {
+                            Text("官方音源暂无可下载音质")
+                                .foregroundStyle(.white.opacity(0.6))
+                                .padding(.horizontal, 14).frame(height: 48)
+                        } else {
+                            ForEach(Array(official.enumerated()), id: \.element.id) { index, option in
+                                if index > 0 { rowDivider }
+                                tierRow(quality: option.quality,
+                                        sizeText: approxSize(option),
+                                        format: nil,
+                                        trailing: downloadedQualities.contains(option.quality) ? "已下载" : nil,
+                                        checked: downloadedQualities.contains(option.quality),
+                                        enabled: option.isPlayable) {
+                                    download(quality: option.quality)
+                                }
+                            }
+                        }
+                    }
+
+                    HStack {
+                        sectionTitle("第三方音源")
+                        Spacer()
+                        Button {
+                            search.start()
+                            expanded = Set(search.sources.map(\.id))
+                        } label: {
+                            HStack(spacing: 4) {
+                                if search.isSearching { ProgressView().controlSize(.mini).tint(.red) }
+                                Text("一键查询").font(.system(size: 13, weight: .medium))
+                            }
+                            .foregroundStyle(.red)
                             .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(search.isSearching || !search.hasUnasked)
                     }
-                    .buttonStyle(.plain)
-                    DownloadQualityMenu(title: "按指定音质自动选择", showsIcon: false) { download(quality: $0) }
-                } header: {
-                    Text("自动")
-                } footer: {
-                    Text("按音源列表顺序查找，与直接下载相同。")
+                    card {
+                        if search.sources.isEmpty {
+                            Text("没有启用的第三方音源")
+                                .foregroundStyle(.white.opacity(0.6))
+                                .padding(.horizontal, 14).frame(height: 48)
+                        } else {
+                            ForEach(Array(search.sources.enumerated()), id: \.element.id) { index, source in
+                                if index > 0 { rowDivider }
+                                thirdPartySource(source)
+                            }
+                        }
+                    }
+                    Text("默认不发起请求，可一键查询全部或展开单个音源查询，有效音质自动排在前面。")
+                        .font(.footnote).foregroundStyle(.white.opacity(0.45))
                 }
-                CustomSourceSections(search: search, bestPin: search.bestPin) { pin, found in
-                    download(pin: pin, quality: found.quality)
-                }
+                .padding(16)
             }
-            .pageFormRows()
-            .pageFormStyle()
+            .background(Color(red: 0.07, green: 0.07, blue: 0.08).ignoresSafeArea())
             .navigationTitle("选择下载音源")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Color(red: 0.07, green: 0.07, blue: 0.08), for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+                    Button("取消") { dismiss() }.foregroundStyle(.red)
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button { search.start() } label: { Label("查询其余", systemImage: "magnifyingglass") }
-                        .disabled(search.isSearching || !search.hasUnasked)
-                        .help("查询还没有结果的音源，每个平台查到可用音质即停")
+                    Button {
+                        Task { await loadOfficial() }
+                        search.start()
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .foregroundStyle(.red)
+                    .help("重新查询")
                 }
             }
         }
         #if os(macOS)
         .frame(minWidth: 520, idealWidth: 560, minHeight: 520, idealHeight: 640)
         #endif
+        .task { await loadAll() }
         .onDisappear { search.cancel() }
     }
 
     private var subtitle: String {
         [track.artistNames, track.album.name].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    private func sectionTitle(_ text: String) -> some View {
+        Text(text).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.55))
+    }
+
+    private func card<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(spacing: 0) { content() }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private var rowDivider: some View {
+        Divider().overlay(Color.white.opacity(0.08)).padding(.leading, 14)
+    }
+
+    private func tierRow(quality: AudioQuality, sizeText: String?, format: String?,
+                         trailing: String?, checked: Bool, enabled: Bool = true,
+                         isBest: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Text(quality.displayName)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .padding(.horizontal, 10)
+                    .frame(height: 24)
+                    .background(Capsule().fill(Color.white.opacity(0.14)))
+                if let sizeText {
+                    Text(sizeText).font(.system(size: 13)).foregroundStyle(.white.opacity(0.75)).monospacedDigit()
+                }
+                if let format {
+                    Text(format).font(.system(size: 12)).foregroundStyle(.white.opacity(0.45))
+                }
+                if isBest {
+                    Text("最佳")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.red)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Capsule().fill(Color.red.opacity(0.16)))
+                }
+                Spacer(minLength: 10)
+                if let trailing {
+                    Text(trailing).font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.55))
+                }
+                if checked {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.red)
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 50)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.45)
+    }
+
+    /// 第三方音源行：名称 + 可用数/点击查询，展开后逐档列大小/格式/最佳。
+    @ViewBuilder
+    private func thirdPartySource(_ source: DownloadSourceSearch.Source) -> some View {
+        let rows = preferredRows(source)
+        let foundRows = rows.filter { if case .found? = $0.result { return true }; return false }
+        let isExpanded = expanded.contains(source.id)
+        VStack(spacing: 0) {
+            Button {
+                if isExpanded { expanded.remove(source.id) } else { expanded.insert(source.id) }
+            } label: {
+                HStack(spacing: 10) {
+                    Text(source.name)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.92))
+                        .lineLimit(1)
+                    Spacer(minLength: 10)
+                    if source.isLoading || rows.contains(where: \.isQuerying) {
+                        ProgressView().controlSize(.mini).tint(.white)
+                    }
+                    Text(foundRows.isEmpty ? "点击查询" : "\(foundRows.count) 个可用")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(foundRows.isEmpty ? .white.opacity(0.45) : .red)
+                        .monospacedDigit()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.4))
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                }
+                .padding(.horizontal, 14)
+                .frame(height: 52)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if isExpanded {
+                if let failure = source.failure {
+                    Text(failure).font(.footnote).foregroundStyle(.white.opacity(0.55))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 14).padding(.bottom, 12)
+                } else if rows.isEmpty {
+                    Text(source.isLoading ? "正在加载音源…" : "尚未加载，查询时载入")
+                        .font(.footnote).foregroundStyle(.white.opacity(0.55))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 14).padding(.bottom, 12)
+                } else {
+                    ForEach(sortedRows(rows), id: \.id) { row in
+                        rowDivider
+                        thirdPartyRow(row)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func thirdPartyRow(_ row: DownloadSourceSearch.Row) -> some View {
+        let requested = CustomSourcePin.quality(token: row.pin.token)
+        switch row.result {
+        case .found(let found):
+            tierRow(quality: found.quality,
+                    sizeText: found.byteCount.map { String(format: "%.1f MB", Double($0) / 1_000_000) },
+                    format: found.format?.rawValue.uppercased(),
+                    trailing: nil,
+                    checked: downloadedQualities.contains(found.quality),
+                    isBest: row.pin == search.bestPin) {
+                download(pin: row.pin, quality: found.quality)
+            }
+        case .failed(let reason):
+            HStack(spacing: 10) {
+                Text(CustomSourcePin.tokenTitle(row.pin.token))
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .padding(.horizontal, 10).frame(height: 24)
+                    .background(Capsule().fill(Color.white.opacity(0.08)))
+                Text(reason).font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
+                Spacer()
+            }
+            .padding(.horizontal, 14).frame(height: 50)
+        case nil:
+            Button { if !row.isQuerying { search.query(row.pin) } } label: {
+                HStack(spacing: 10) {
+                    Text(CustomSourcePin.tokenTitle(row.pin.token))
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.75))
+                        .padding(.horizontal, 10).frame(height: 24)
+                        .background(Capsule().fill(Color.white.opacity(0.10)))
+                    Text(row.isQuerying ? "正在查询…" : "未查询 · 点按查询")
+                        .font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.5))
+                    Spacer()
+                    if row.isQuerying { ProgressView().controlSize(.mini).tint(.white) }
+                }
+                .padding(.horizontal, 14).frame(height: 50)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    /// 只列歌曲所属平台的行（与录屏一致）；该平台无行时列全部。
+    private func preferredRows(_ source: DownloadSourceSearch.Source) -> [DownloadSourceSearch.Row] {
+        let own = source.platforms
+            .filter { CustomSourcePin.platformName($0.code) == track.provider.name }
+            .flatMap(\.rows)
+        return own.isEmpty ? source.platforms.flatMap(\.rows) : own
+    }
+
+    /// 有效音质排前面：已查到可用按档位降序，其余在后。
+    private func sortedRows(_ rows: [DownloadSourceSearch.Row]) -> [DownloadSourceSearch.Row] {
+        rows.sorted { lhs, rhs in
+            let lf: Bool = if case .found? = lhs.result { true } else { false }
+            let rf: Bool = if case .found? = rhs.result { true } else { false }
+            if lf != rf { return lf }
+            return DownloadSourceSearch.rank(CustomSourcePin.quality(token: lhs.pin.token))
+                > DownloadSourceSearch.rank(CustomSourcePin.quality(token: rhs.pin.token))
+        }
+    }
+
+    /// 约大小：标题真实码率优先，否则档位典型码率估算，标注「约」。
+    private func approxSize(_ option: AudioQualityOption) -> String? {
+        guard track.duration > 0 else { return nil }
+        var kbps: Double?
+        if let range = option.title.range(of: "kbps") {
+            let head = option.title[..<range.lowerBound]
+            let digits = head.reversed().drop(while: { $0 == " " })
+                .prefix(while: { $0.isNumber || $0 == "." })
+            kbps = Double(String(digits.reversed()))
+        }
+        if kbps == nil {
+            switch option.quality {
+            case .standard: kbps = 128
+            case .higher: kbps = 192
+            case .exhigh: kbps = 320
+            case .lossless: kbps = 900
+            case .hires: kbps = 1800
+            case .jyeffect: kbps = 1200
+            case .sky: kbps = 1000
+            case .jymaster: kbps = 2304
+            }
+        }
+        guard let kbps, kbps > 0 else { return nil }
+        return String(format: "约 %.1f MB", kbps * track.duration / 8 / 1000)
+    }
+
+    private func loadAll() async {
+        await loadLocal()
+        await loadOfficial()
+    }
+
+    private func loadOfficial() async {
+        officialLoading = true
+        if let options = try? await MusicLibrary.songAudioQualityOptions(id: track.id) {
+            official = AudioQualityOption.unified(options).reversed()
+        } else {
+            official = []
+        }
+        officialLoading = false
+    }
+
+    private func loadLocal() async {
+        let files = (try? await OfflineStore.shared.playableCopies(accountScope: DownloadManager.scope, trackID: track.id)) ?? []
+        downloadedQualities = Set(files.compactMap {
+            AudioQuality(rawValue: $0.descriptor.identity.quality)
+        })
+        if let entry = try? await AudioCache.shared.storedEntry(for: track.id),
+           let quality = entry.metadata.servedQuality.flatMap(AudioQuality.init(rawValue:)) {
+            cachedQuality = quality
+            if let size = (try? entry.fileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? nil {
+                cachedSizeText = String(format: "%.1f MB", Double(size) / 1_000_000)
+            }
+            cachedFormat = entry.fileURL.pathExtension.uppercased()
+        }
     }
 
     private func download(pin: CustomSourcePin? = nil, quality: AudioQuality) {
