@@ -8,8 +8,8 @@ import Foundation
 /// 拉不到配置就用内置默认值。不执行任意代码，不碰账号凭据。
 /// 执行结果写运行日志，随日志上报回后台，助理能看到。
 @MainActor
-final class RemoteControl {
-    static let shared = RemoteControl()
+public final class RemoteControl {
+    public static let shared = RemoteControl()
 
     struct Config: Decodable {
         var version: Int = 1
@@ -58,7 +58,7 @@ final class RemoteControl {
         URL(string: "https://raw.githubusercontent.com/\(UaenaIdentity.releaseRepository)/main/remote-config.json")!
     }
 
-    func start() {
+    public func start() {
         guard timer == nil else { return }
         _Concurrency.Task { await refresh() }
         let timer = Timer(timeInterval: 3600, repeats: true) { _ in

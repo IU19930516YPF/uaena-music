@@ -4,8 +4,8 @@ import Foundation
 /// 降频、流动背景帧率下调（临界时暂停）、歌词时钟放宽、性能采样放宽、
 /// AutoMix 智能分析跳过。播放本身不受影响。
 @MainActor
-final class ThermalGovernor: ObservableObject {
-    static let shared = ThermalGovernor()
+public final class ThermalGovernor: ObservableObject {
+    public static let shared = ThermalGovernor()
 
     @Published private(set) var thermalState: ProcessInfo.ThermalState
     @Published private(set) var lowPowerMode: Bool

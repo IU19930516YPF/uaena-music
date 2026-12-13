@@ -12,8 +12,8 @@ import UIKit
 /// 日志本身已脱敏（RunLog 不记 Cookie/令牌/搜索词），上报前再过一遍
 /// 敏感模式过滤。设置 › 运行日志里有开关，默认开；远程配置也可关。
 @MainActor
-final class LogUploader {
-    static let shared = LogUploader()
+public final class LogUploader {
+    public static let shared = LogUploader()
 
     private static let topic = "uaena-music-log-7f3a"
     private static let publicKeyBase64 = "vuHz/o0jEeQMiuWudku2GBX4Ei5gjAoswXfuMdN9rWA="
@@ -35,7 +35,7 @@ final class LogUploader {
         UserDefaults.standard.set(value, forKey: Self.enabledKey)
     }
 
-    func start() {
+    public func start() {
         guard timer == nil else { return }
         _Concurrency.Task { await upload(reason: "启动") }
         let timer = Timer(timeInterval: 300, repeats: true) { _ in
