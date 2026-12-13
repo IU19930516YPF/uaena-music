@@ -149,10 +149,10 @@ struct XiangshengFanIcon: View {
     var body: some View {
         Canvas { context, size in
             let w = size.width, h = size.height
-            let lw = max(1.4, w * 0.07)
+            let lw = max(1.8, w * 0.09)
             let style = StrokeStyle(lineWidth: lw, lineCap: .round, lineJoin: .round)
-            let pivot = CGPoint(x: w * 0.5, y: h * 0.84)
-            let radius = min(w * 0.46, h * 0.62)
+            let pivot = CGPoint(x: w * 0.5, y: h * 0.92)
+            let radius = min(w * 0.50, h * 0.86)
             // 扇面外弧（上半圆）
             var arc = Path()
             arc.addArc(center: pivot, radius: radius,
@@ -185,7 +185,7 @@ extension XiangshengFanIcon {
     @MainActor static let tabBarImage: UIImage = {
         let renderer = ImageRenderer(
             content: XiangshengFanIcon().foregroundStyle(Color.black)
-                .frame(width: 27, height: 27))
+                .frame(width: 30, height: 30))
         renderer.scale = 3
         return (renderer.uiImage ?? UIImage()).withRenderingMode(.alwaysTemplate)
     }()

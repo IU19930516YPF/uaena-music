@@ -1688,6 +1688,15 @@ private struct NativeTabBarVisibility: UIViewRepresentable {
             guard let root = window?.rootViewController,
                   let tabs = Self.tabBarController(in: root) else { return }
             if tabs.isTabBarHidden != hidesBar { tabs.setTabBarHidden(hidesBar, animated: false) }
+            // 高透明液态玻璃：清掉实色灰外观，只留系统玻璃透出底下内容。
+            let appearance = UITabBarAppearance()
+            appearance.configureWithTransparentBackground()
+            appearance.backgroundColor = .clear
+            appearance.shadowColor = .clear
+            tabs.tabBar.standardAppearance = appearance
+            tabs.tabBar.scrollEdgeAppearance = appearance
+            tabs.tabBar.backgroundColor = .clear
+            tabs.tabBar.isTranslucent = true
         }
 
         private static func tabBarController(in controller: UIViewController) -> UITabBarController? {
