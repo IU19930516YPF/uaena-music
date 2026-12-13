@@ -15,6 +15,7 @@ final class PluginInterface: ObservableObject, PluginInterfaceServices {
     static let shared = PluginInterface()
 
     @Published var webSession: PluginWebSession?
+    @Published var pageSession: PluginPageSession?
     #if os(iOS)
     private let picker = FilePicker()
     #endif
@@ -30,6 +31,12 @@ final class PluginInterface: ObservableObject, PluginInterfaceServices {
         webSession = session
         defer { if webSession === session { webSession = nil } }
         return try await session.run()
+    }
+
+    func openPage(_ request: PluginPageRequest, plugin: PluginManifest, directory: URL) async throws -> any PluginPageHandle {
+        let page = PluginPageSession(request: request, pluginName: plugin.name.localized, directory: directory, interface: self)
+        try await page.load()
+        return page
     }
 
     func openExternal(_ url: URL) {
@@ -212,6 +219,292 @@ private struct PluginWebBrowser: UIViewRepresentable {
 }
 #endif
 
+/// One isolated page a plugin drives (`uaena.ui.openPage`): hidden until the
+/// plugin shows it (a platform verification step only the user can complete).
+/// Navigation stays on the plugin's declared hosts; the page may reach its
+/// declared fetch hosts through the `codaFetch` bridge (same cookie jar),
+/// which is how platform security components call their cross-origin APIs.
+@MainActor
+final class PluginPageSession: NSObject, ObservableObject, Identifiable, PluginPageHandle, WKNavigationDelegate {
+    let id = UUID()
+    let request: PluginPageRequest
+    let pluginName: String
+    let directory: URL
+    let webView: WKWebView
+    @Published private(set) var title: String
+    @Published private(set) var isLoading = false
+    private weak var interface: PluginInterface?
+    private var bridge: PluginPageBridge?
+    private var loadContinuation: CheckedContinuation<Void, Error>?
+    private var closed = false
+    private var lost = false
+
+    init(request: PluginPageRequest, pluginName: String, directory: URL, interface: PluginInterface) {
+        self.request = request
+        self.pluginName = pluginName
+        self.directory = directory
+        self.interface = interface
+        title = String(localized: "\(pluginName) 安全验证")
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        webView = WKWebView(frame: .zero, configuration: configuration)
+        super.init()
+        // The passport flows these pages run are the platform's PC web flows.
+        webView.customUserAgent = PluginRuntime.defaultUserAgent
+        webView.navigationDelegate = self
+        let bridge = PluginPageBridge(page: self)
+        self.bridge = bridge
+        configuration.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "codaFetch")
+    }
+
+    private func allows(host: String) -> Bool {
+        let host = host.lowercased()
+        return request.allowedHosts.contains { pattern in
+            let pattern = pattern.lowercased()
+            if pattern == "*" { return true }
+            if pattern.hasPrefix("*.") {
+                let base = String(pattern.dropFirst(2))
+                return host == base || host.hasSuffix("." + base)
+            }
+            return host == pattern
+        }
+    }
+
+    func load() async throws {
+        guard !closed else { throw PluginError.host("cancelled", "Page is closed") }
+        lost = false
+        try await withCheckedThrowingContinuation { continuation in
+            loadContinuation?.resume(throwing: PluginError.host("cancelled", "Page reload superseded"))
+            loadContinuation = continuation
+            isLoading = true
+            webView.load(URLRequest(url: request.url))
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                guard let self, self.loadContinuation != nil else { return }
+                self.finishLoad(.failure(PluginError.host("network", "Page load timed out")))
+            }
+        }
+    }
+
+    private func finishLoad(_ result: Result<Void, Error>) {
+        isLoading = false
+        loadContinuation?.resume(with: result)
+        loadContinuation = nil
+    }
+
+    func evaluate(script: String, arguments: [String: Any]) async throws -> Any {
+        guard !closed else { throw PluginError.host("cancelled", "Page is closed") }
+        guard !lost else { throw PluginError.host("page-lost", "Page process ended") }
+        do {
+            let value = try await webView.callAsyncJavaScript(script, arguments: arguments, in: nil, contentWorld: .page)
+            return value ?? NSNull()
+        } catch {
+            if closed { throw PluginError.host("cancelled", "Page is closed") }
+            if lost { throw PluginError.host("page-lost", "Page process ended") }
+            let nsError = error as NSError
+            if nsError.domain == WKError.errorDomain,
+               nsError.code == WKError.Code.webContentProcessTerminated.rawValue {
+                lost = true
+                throw PluginError.host("page-lost", "Page process ended")
+            }
+            let message = (nsError.userInfo["WKJavaScriptExceptionMessage"] as? String) ?? nsError.localizedDescription
+            throw PluginError.host("script", String(message.prefix(300)))
+        }
+    }
+
+    func runScriptFile(_ relativePath: String) async throws {
+        let parts = relativePath.split(separator: "/").map(String.init)
+        guard !parts.isEmpty, !parts.contains(".."), !relativePath.hasPrefix("/") else {
+            throw PluginError.host("invalid-argument", "Bad script path")
+        }
+        let url = parts.reduce(directory) { $0.appendingPathComponent($1) }
+        guard let script = try? String(contentsOf: url, encoding: .utf8) else {
+            throw PluginError.host("script", "Bundled script not found: \(relativePath)")
+        }
+        _ = try await evaluate(script: script, arguments: [:])
+    }
+
+    func cookies() async -> [[String: String]] {
+        await withCheckedContinuation { continuation in
+            webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
+                continuation.resume(returning: cookies.map {
+                    ["name": $0.name, "value": $0.value, "domain": $0.domain, "path": $0.path]
+                })
+            }
+        }
+    }
+
+    func show(title: String?) async {
+        if let title, !title.isEmpty { self.title = title }
+        interface?.pageSession = self
+    }
+
+    func hide() async {
+        if interface?.pageSession === self { interface?.pageSession = nil }
+    }
+
+    /// The user dismissed the shown page: let the page's own flow settle.
+    func dismissFromUser() {
+        webView.evaluateJavaScript("window.dispatchEvent(new Event('coda:dismiss'))", completionHandler: nil)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            await self?.hide()
+        }
+    }
+
+    func close() {
+        guard !closed else { return }
+        closed = true
+        finishLoad(.failure(PluginError.host("cancelled", "Page is closed")))
+        if interface?.pageSession === self { interface?.pageSession = nil }
+        webView.stopLoading()
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "codaFetch", contentWorld: .page)
+        bridge = nil
+    }
+
+    /// The `codaFetch` bridge: https only, exact declared fetch hosts, the
+    /// page's cookie jar in both directions.
+    func bridgeFetch(_ message: [String: Any]) async -> [String: Any] {
+        func failure(_ text: String) -> [String: Any] { ["status": 0, "headers": [:], "body": "", "error": text] }
+        guard !closed, let address = message["url"] as? String, let url = URL(string: address),
+              url.scheme?.lowercased() == "https", let host = url.host?.lowercased(),
+              request.fetchHosts.contains(host) else {
+            return failure("bridge target not allowed")
+        }
+        var urlRequest = URLRequest(url: url)
+        urlRequest.httpMethod = (message["method"] as? String ?? "GET").uppercased()
+        urlRequest.timeoutInterval = 30
+        for (field, value) in message["headers"] as? [String: Any] ?? [:] {
+            guard !["host", "cookie", "content-length"].contains(field.lowercased()) else { continue }
+            urlRequest.setValue("\(value)", forHTTPHeaderField: field)
+        }
+        if let userAgent = message["userAgent"] as? String,
+           urlRequest.value(forHTTPHeaderField: "User-Agent") == nil {
+            urlRequest.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        }
+        if let body = message["body"] as? String { urlRequest.httpBody = Data(body.utf8) }
+        let store = webView.configuration.websiteDataStore.httpCookieStore
+        let jar = await withCheckedContinuation { continuation in
+            store.getAllCookies { continuation.resume(returning: $0) }
+        }
+        let matching = jar.filter { cookie in
+            let domain = cookie.domain.hasPrefix(".") ? String(cookie.domain.dropFirst()) : cookie.domain
+            return (host == domain || host.hasSuffix("." + domain)) && url.path.hasPrefix(cookie.path)
+        }
+        if !matching.isEmpty {
+            urlRequest.setValue(matching.map { "\($0.name)=\($0.value)" }.joined(separator: "; "),
+                                forHTTPHeaderField: "Cookie")
+        }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        let session = URLSession(configuration: configuration,
+                                 delegate: PluginPageRedirectGuard(hosts: request.fetchHosts), delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        do {
+            let (data, response) = try await session.data(for: urlRequest)
+            guard let http = response as? HTTPURLResponse else { return failure("bad response") }
+            if let finalURL = http.url,
+               let setCookies = http.allHeaderFields["Set-Cookie"] as? String {
+                for cookie in HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": setCookies], for: finalURL) {
+                    await store.setCookie(cookie)
+                }
+            }
+            var headers: [String: String] = [:]
+            for (field, value) in http.allHeaderFields { headers["\(field)"] = "\(value)" }
+            return ["status": http.statusCode, "headers": headers,
+                    "body": String(decoding: data, as: UTF8.self),
+                    "url": http.url?.absoluteString ?? address]
+        } catch {
+            return failure(error.localizedDescription)
+        }
+    }
+
+    // MARK: WKNavigationDelegate
+
+    nonisolated func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard let url = navigationAction.request.url else { return .cancel }
+        if url.scheme == "about" { return .allow }
+        let allowed = await MainActor.run {
+            url.scheme?.lowercased() == "https" && (url.host.map { self.allows(host: $0) } ?? false)
+        }
+        return allowed ? .allow : .cancel
+    }
+
+    nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        Task { @MainActor in finishLoad(.success(())) }
+    }
+
+    nonisolated func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        Task { @MainActor in finishLoad(.failure(PluginError.host("network", error.localizedDescription))) }
+    }
+
+    nonisolated func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        Task { @MainActor in finishLoad(.failure(PluginError.host("network", error.localizedDescription))) }
+    }
+
+    nonisolated func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        Task { @MainActor in
+            lost = true
+            finishLoad(.failure(PluginError.host("page-lost", "Page process ended")))
+        }
+    }
+}
+
+/// Forwards `codaFetch` messages to the page; the reply is the fetch result.
+private final class PluginPageBridge: NSObject, WKScriptMessageHandlerWithReply, @unchecked Sendable {
+    private weak var page: PluginPageSession?
+
+    init(page: PluginPageSession) { self.page = page }
+
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage) async -> (Any?, String?) {
+        guard let page, let body = message.body as? [String: Any] else { return (nil, "bridge unavailable") }
+        return (await page.bridgeFetch(body), nil)
+    }
+}
+
+/// Bridge redirects stay on the declared fetch hosts.
+private final class PluginPageRedirectGuard: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    let hosts: [String]
+    init(hosts: [String]) { self.hosts = hosts }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest) async -> URLRequest? {
+        guard let url = request.url, url.scheme?.lowercased() == "https",
+              let host = url.host?.lowercased(), hosts.contains(host) else { return nil }
+        return request
+    }
+}
+
+struct PluginPageSessionView: View {
+    @ObservedObject var page: PluginPageSession
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: Theme.Spacing.component) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(page.title).font(Theme.Typography.sectionTitle)
+                    Text(String(localized: "由插件「\(page.pluginName)」打开"))
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer()
+                if page.isLoading { ProgressView().controlSize(.small) }
+                Button("取消") { page.dismissFromUser() }
+                    .contentShape(Rectangle())
+            }
+            .padding(Theme.Layout.contentInset)
+            PluginWebBrowser(webView: page.webView)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        #if os(macOS)
+        .frame(minWidth: 760, minHeight: 600)
+        #endif
+    }
+}
+
 /// Hosts plugin pages on the main window.
 struct PluginInterfaceHost: ViewModifier {
     @ObservedObject private var interface = PluginInterface.shared
@@ -221,6 +514,10 @@ struct PluginInterfaceHost: ViewModifier {
             .onAppear { interface.install() }
             .sheet(item: Binding(get: { interface.webSession }, set: { if $0 == nil { interface.webSession?.cancel() } })) { session in
                 PluginWebSessionView(session: session)
+                    .interactiveDismissDisabled()
+            }
+            .sheet(item: Binding(get: { interface.pageSession }, set: { if $0 == nil { interface.pageSession?.dismissFromUser() } })) { page in
+                PluginPageSessionView(page: page)
                     .interactiveDismissDisabled()
             }
     }

@@ -55,10 +55,38 @@ struct PluginSourceRegistration: Equatable, Sendable {
 @MainActor
 protocol PluginInterfaceServices: AnyObject {
     func openWebSession(_ request: PluginWebSessionRequest, plugin: PluginManifest) async throws -> PluginWebSessionResult
+    /// An isolated page the plugin drives (`uaena.ui.openPage`): loaded hidden,
+    /// shown only when the plugin asks (e.g. a platform verification step).
+    func openPage(_ request: PluginPageRequest, plugin: PluginManifest, directory: URL) async throws -> any PluginPageHandle
     func openExternal(_ url: URL)
     func toast(_ text: String, plugin: PluginManifest)
     /// A file the user picks, or nil when cancelled.
     func pickFile(types: [String], plugin: PluginManifest) async throws -> URL?
+}
+
+struct PluginPageRequest: Sendable {
+    var url: URL
+    /// Hosts the page may reach through the fetch bridge (exact hostnames).
+    var fetchHosts: [String]
+    /// Host patterns from the plugin manifest; navigation stays inside them.
+    var allowedHosts: [String]
+}
+
+/// One plugin-driven page. Errors carry plugin error codes (`cancelled`,
+/// `page-lost`, `script`, `network`) so plugins can recover (reload, retry).
+@MainActor
+protocol PluginPageHandle: AnyObject {
+    /// Runs `script` as an async function body in the page, with `arguments`
+    /// bound as named variables; returns its JSON-able result.
+    func evaluate(script: String, arguments: [String: Any]) async throws -> Any
+    /// Runs a script file bundled in the plugin package inside the page.
+    func runScriptFile(_ relativePath: String) async throws
+    func cookies() async -> [[String: String]]
+    /// Reloads the page's original address (recovery after `page-lost`).
+    func load() async throws
+    func show(title: String?) async
+    func hide() async
+    func close()
 }
 
 struct PluginWebSessionRequest: Sendable {
@@ -113,6 +141,8 @@ final class PluginRuntime: @unchecked Sendable {
     private var nextCall = 1
     private let registrationsLock = OSAllocatedUnfairLock<[String: PluginSourceRegistration]>(initialState: [:])
     private var files: [String: URL] = [:]
+    /// Pages opened through `uaena.ui.openPage`, by handle id (queue-confined).
+    private var pages: [String: any PluginPageHandle] = [:]
     private var isClosed = false
 
     /// `protocolClasses` replaces the network in tests (recorded responses).
@@ -195,6 +225,11 @@ final class PluginRuntime: @unchecked Sendable {
             context = nil
             for url in files.values { url.stopAccessingSecurityScopedResource() }
             files.removeAll()
+            let openPages = Array(pages.values)
+            pages.removeAll()
+            if !openPages.isEmpty {
+                Task { @MainActor in for page in openPages { page.close() } }
+            }
         }
     }
 
@@ -667,6 +702,88 @@ final class PluginRuntime: @unchecked Sendable {
                         let result = try await services.openWebSession(request, plugin: manifest)
                         settle(.success(["url": result.url, "cookies": result.cookies]))
                     } catch { settle(.failure(.host("cancelled", error.localizedDescription))) }
+                }
+            case "ui.page.open":
+                try requirePermission("ui.web")
+                let options = args.first?.toDictionary() as? [String: Any] ?? [:]
+                guard let address = options["url"] as? String, let url = URL(string: address),
+                      url.scheme?.lowercased() == "https", let host = url.host, manifest.allows(host: host) else {
+                    throw HostFailure("invalid-argument", "openPage needs an https url on a declared host")
+                }
+                let fetchHosts = (options["fetchHosts"] as? [String] ?? []).map { $0.lowercased() }
+                guard fetchHosts.allSatisfy({ manifest.allows(host: $0) }) else {
+                    throw HostFailure("permission-denied", "fetchHosts must be declared in plugin.json hosts")
+                }
+                let request = PluginPageRequest(url: url, fetchHosts: fetchHosts, allowedHosts: manifest.hosts ?? [])
+                let manifest = manifest
+                let directory = directory
+                Task { @MainActor [weak self] in
+                    guard let services = PluginServices.interface else {
+                        settle(.failure(.host("unsupported", "No web view"))); return
+                    }
+                    do {
+                        let page = try await services.openPage(request, plugin: manifest, directory: directory)
+                        let handle = UUID().uuidString
+                        guard let self else { page.close(); return }
+                        let stored: Bool = await withCheckedContinuation { continuation in
+                            self.queue.async {
+                                if self.isClosed { continuation.resume(returning: false) } else {
+                                    self.pages[handle] = page
+                                    continuation.resume(returning: true)
+                                }
+                            }
+                        }
+                        if stored { settle(.success(["id": handle])) } else { page.close(); settle(.failure(.notRunning)) }
+                    } catch let error as PluginError {
+                        settle(.failure(error))
+                    } catch {
+                        settle(.failure(.host("network", error.localizedDescription)))
+                    }
+                }
+            case "ui.page.evaluate", "ui.page.runScript", "ui.page.cookies",
+                 "ui.page.load", "ui.page.show", "ui.page.hide", "ui.page.close":
+                try requirePermission("ui.web")
+                guard let handle = args.first?.toString(), let page = pages[handle] else {
+                    throw HostFailure("cancelled", "Page is closed")
+                }
+                if name == "ui.page.close" { pages[handle] = nil }
+                let script = args.count > 1 ? args[1].toString() : nil
+                var evaluateArguments: [String: Any] = [:]
+                if name == "ui.page.evaluate", args.count > 2,
+                   let raw = args[2]?.toDictionary() as? [String: Any],
+                   let data = try? JSONSerialization.data(withJSONObject: raw),
+                   let clean = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                    evaluateArguments = clean
+                }
+                let title = (args.count > 1 ? args[1].toDictionary() as? [String: Any] : nil)?["title"] as? String
+                Task { @MainActor in
+                    do {
+                        switch name {
+                        case "ui.page.evaluate":
+                            settle(.success(try await page.evaluate(script: script ?? "", arguments: evaluateArguments)))
+                        case "ui.page.runScript":
+                            try await page.runScriptFile(script ?? "")
+                            settle(.success(NSNull()))
+                        case "ui.page.cookies":
+                            settle(.success(await page.cookies()))
+                        case "ui.page.load":
+                            try await page.load()
+                            settle(.success(NSNull()))
+                        case "ui.page.show":
+                            await page.show(title: title)
+                            settle(.success(NSNull()))
+                        case "ui.page.hide":
+                            await page.hide()
+                            settle(.success(NSNull()))
+                        default:
+                            page.close()
+                            settle(.success(NSNull()))
+                        }
+                    } catch let error as PluginError {
+                        settle(.failure(error))
+                    } catch {
+                        settle(.failure(.host("script", error.localizedDescription)))
+                    }
                 }
             case "ui.openExternal":
                 guard let address = args.first?.toString(), let url = URL(string: address),

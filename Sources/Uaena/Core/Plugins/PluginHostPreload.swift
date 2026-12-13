@@ -410,6 +410,29 @@ enum PluginHostPreload {
   });
   const ui = freeze({
     openWebSession: function (options) { return host('ui.webSession', [options || {}]); },
+    openPage: function (options) {
+      return host('ui.page.open', [options || {}]).then(function (opened) {
+        const id = opened && opened.id;
+        let closed = false;
+        const call = function (name, args) {
+          if (closed) return Promise.reject(new UaenaSourceError('cancelled', 'Page is closed'));
+          return host(name, [id].concat(args || []));
+        };
+        return freeze({
+          evaluate: function (script, args) { return call('ui.page.evaluate', [String(script), args || {}]); },
+          runScript: function (path) { return call('ui.page.runScript', [String(path)]); },
+          cookies: function () { return call('ui.page.cookies', []); },
+          load: function () { return call('ui.page.load', []); },
+          show: function (options) { return call('ui.page.show', [options || {}]); },
+          hide: function () { return call('ui.page.hide', []); },
+          close: function () {
+            if (closed) return;
+            closed = true;
+            host('ui.page.close', [id]).catch(function () {});
+          },
+        });
+      });
+    },
     openExternal: function (url) { return host('ui.openExternal', [String(url)]); },
     toast: function (text) { sync('ui.toast', String(text)); },
   });

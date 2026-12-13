@@ -31,8 +31,8 @@ enum PresetInstaller {
     /// the plugin index for updates. Permission/hosts confirmation is treated
     /// as pre-approved for these exact bundled packages (digest-pinned by the
     /// bundled index); any later update with a changed digest goes through
-    /// the normal approval flow again. Qishui runs signer-free (the former
-    /// third-party plain-HTTP signer was removed in plugin 1.0.2).
+    /// the normal approval flow again. Qishui 1.1.0 signs in through an isolated page
+    /// (`uaena.ui.openPage`) and uses its bundled public signer.
     static func installPluginsIfNeeded(manager: PluginManager) async {
         // Runs every launch (not once): an upgrade over a build whose seeding
         // failed, or with old app data, must still end with all five preset

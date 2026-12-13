@@ -444,10 +444,12 @@ final class ScriptQRLogin: PlatformQRLogin {
         } else {
             beginNewCode()
             let qr: JSONValue
+            // Creating a code may first load a platform security component in
+            // an isolated page (Qishui), which outlasts the default timeout.
             if let channelID = channel?.id {
-                qr = try await platform.call("auth@1", "createQr", .string(channelID))
+                qr = try await platform.call("auth@1", "createQr", .string(channelID), timeout: 60)
             } else {
-                qr = try await platform.call("auth@1", "createQr")
+                qr = try await platform.call("auth@1", "createQr", timeout: 60)
             }
             try Task.checkCancellation()
             guard let code = qr["key"]?.string else { throw PluginError.host("script", "createQr returned no key") }
