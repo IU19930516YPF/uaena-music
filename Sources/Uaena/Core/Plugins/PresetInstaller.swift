@@ -31,9 +31,8 @@ enum PresetInstaller {
     /// the plugin index for updates. Permission/hosts confirmation is treated
     /// as pre-approved for these exact bundled packages (digest-pinned by the
     /// bundled index); any later update with a changed digest goes through
-    /// the normal approval flow again. The qishui plugin talks to a public
-    /// signing service over plain HTTP (see its manifest description); that
-    /// risk is logged, not hidden.
+    /// the normal approval flow again. Qishui runs signer-free (the former
+    /// third-party plain-HTTP signer was removed in plugin 1.0.2).
     static func installPluginsIfNeeded(manager: PluginManager) async {
         // Runs every launch (not once): an upgrade over a build whose seeding
         // failed, or with old app data, must still end with all five preset
@@ -54,7 +53,7 @@ enum PresetInstaller {
         var complete = true
         for id in pluginIDs {
             guard let entry = document.plugins.first(where: { $0.id == id }) else { complete = false; continue }
-            if let existing = manager.plugin(id) {
+            if let existing = manager.plugin(id), existing.manifest.version == entry.version {
                 if !existing.isApproved {
                     manager.approve(id, legacy: Array((existing.manifest.legacy ?? [:]).keys))
                 } else {
@@ -74,9 +73,6 @@ enum PresetInstaller {
                 let installed = try manager.install(staged)
                 manager.approve(installed.id, legacy: Array((installed.manifest.legacy ?? [:]).keys))
                 RunLog.info(.plugin, "预置插件已安装并启用：\(installed.manifest.name.localized) \(installed.manifest.version)")
-                if id == "qishui" {
-                    RunLog.warning(.plugin, "汽水插件使用公开签名服务（明文 HTTP 发送 Cookie），已按预置启用；介意可在插件设置中停用")
-                }
             } catch {
                 complete = false
                 RunLog.warning(.plugin, "预置插件 \(id) 安装失败：\(error.localizedDescription)")
