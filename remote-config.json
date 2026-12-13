@@ -96,10 +96,10 @@
     },
     {
       "id": "hyw",
-      "name": "HYWmusic_公益版",
-      "version": "v1.3.0",
-      "url": "https://anhe-player.loc.cc/sources/34b1ef10ee.js",
-      "sha256": "ddff15ce12d98f593cb3681e234fff486a3046738f2f2b405aec467337f47cfb"
+      "name": "Uaena HYW公益音源",
+      "version": "v1.3.2",
+      "url": "https://cdn.jsdelivr.net/gh/iuypf001126uk-dotcom/coda-build@main/Sources/Uaena/Core/Preset/Sources/hyw.js",
+      "sha256": "502b2328e3cf78a3cecff660759066a58cddf657a6498966eb9e5b80053fb222"
     },
     {
       "id": "ikun",
@@ -145,10 +145,10 @@
     },
     {
       "id": "xinghai",
-      "name": "星海音乐源",
+      "name": "Uaena 星海音乐源",
       "version": "v3.2.23",
-      "url": "https://cdn.jsdelivr.net/gh/pdone/lx-music-source@main/xinghai/latest.js",
-      "sha256": "32354bd9c539e15c96cf3c3bbeff862ea446b17097eb40730ed0a14b3f400cee"
+      "url": "https://cdn.jsdelivr.net/gh/iuypf001126uk-dotcom/coda-build@main/Sources/Uaena/Core/Preset/Sources/xinghai.js",
+      "sha256": "20b953adfb44d62619c80e7b2e92300de9870eb69bc3ebeb6dac56f47c75bb37"
     },
     {
       "id": "xinglan",
@@ -170,6 +170,20 @@
       "version": "橘子·最后更新·2026-11-19",
       "url": "https://anhe-player.loc.cc/sources/45d10645f1.js",
       "sha256": "42c54cfcee9519e5057bb08b9d56855b977d343f29c6867b1421c516e4922004"
+    },
+    {
+      "id": "dialen",
+      "name": "Uaena Dialen音源",
+      "version": "v1.0.11",
+      "url": "https://cdn.jsdelivr.net/gh/iuypf001126uk-dotcom/coda-build@main/Sources/Uaena/Core/Preset/Sources/dialen.js",
+      "sha256": "321b4328142c6d2a4aa78e45636f837b1f4e45caa2fac70c8fc3babe2e8c7bee"
+    },
+    {
+      "id": "anni",
+      "name": "Uaena 安妮独家音源",
+      "version": "7.0.1",
+      "url": "https://cdn.jsdelivr.net/gh/iuypf001126uk-dotcom/coda-build@main/Sources/Uaena/Core/Preset/Sources/anni.js",
+      "sha256": "a9aec5ca98281bf359efced6d2565e27b5bbb0e2d8a7f161941e54443ba1e9a4"
     }
   ]
 }

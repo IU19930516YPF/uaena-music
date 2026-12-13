@@ -99,19 +99,22 @@ final class CustomSourceStore: ObservableObject {
     private func installPresetSourcesIfNeeded() {
         let seededKey = "preset.sources.seeded.v1"
         // Every launch:补齐 missing preset sources (upgrade over a build
-        // whose seeding failed must still get all 20), enable preset ones.
+        // whose seeding failed must still get all 22), enable preset ones.
         let presets: [(file: String, path: String)] = [
             ("changqing", "changqing/latest.js"), ("huanyin", "huanyin/latest.js"),
             ("qdy", "qdy/latest.js"), ("feichangdao", "feichangdao/latest.js"),
             ("fish", "fish/latest.js"), ("flower", "flower/latest.js"),
             ("grass", "grass/latest.js"), ("helloworld", "https://anhe-player.loc.cc/sources/650f22588d.js"),
-            ("huibq", "huibq/latest.js"), ("hyw", "https://anhe-player.loc.cc/sources/34b1ef10ee.js"),
+            ("huibq", "huibq/latest.js"), ("hyw", "https://cdn.jsdelivr.net/gh/iuypf001126uk-dotcom/coda-build@main/Sources/Uaena/Core/Preset/Sources/hyw.js"),
             ("ikun", "archive/ikun/latest.js"), ("jiexiang", "jiexiang/latest.js"),
             ("juhe", "juhe/latest.js"), ("qingliang", "qingliang/latest.js"),
             ("sixyin", "archive/sixyin/latest.js"), ("suyin", "suyin/latest.js"),
-            ("xinghai", "xinghai/latest.js"), ("xinglan", "xinglan/latest.js"),
+            ("xinghai", "https://cdn.jsdelivr.net/gh/iuypf001126uk-dotcom/coda-build@main/Sources/Uaena/Core/Preset/Sources/xinghai.js"), ("xinglan", "xinglan/latest.js"),
             ("yuningxi", "yuningxi/latest.js"),
             ("qixian", "https://anhe-player.loc.cc/sources/45d10645f1.js"),
+            // Uaena-branded cleaned copies (contact details removed), hosted
+            // in this repo so the daily manifest hash matches what ships.
+            ("dialen", "https://cdn.jsdelivr.net/gh/iuypf001126uk-dotcom/coda-build@main/Sources/Uaena/Core/Preset/Sources/dialen.js"), ("anni", "https://cdn.jsdelivr.net/gh/iuypf001126uk-dotcom/coda-build@main/Sources/Uaena/Core/Preset/Sources/anni.js"),
         ]
         var added = 0
         for preset in presets {

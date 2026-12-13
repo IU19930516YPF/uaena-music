@@ -1,13 +1,9 @@
 /*!
- * @name         星海音乐源
- * @description  GDAPI | 聚合 | ChKSz API | 全平台支持 24bit FLAC；QQ 音源部分时段不可用（会尽量维持）｜建议与反馈：https://yy.kxwa.top/survey.php?k=192ee708d4721bc9077f8f1738296c1b
+ * @name         Uaena 星海音乐源
+ * @description  Uaena 预置音源：聚合多平台，支持 24bit FLAC
  * @version      v3.2.23
- * @author       万去了了 / 科学大魔王
- * @homepage     https://zddyr.top/
- * @see          http://gc.kxwa.top/
+ * @author       Uaena
  * @lastUpdate   2026-12-07
- * @update       旧域名已被注册局封禁（原因不详，暂未收到邮件通知），必须更新到本版才能继续使用；如仍失败请加 QQ 群 1137764231
- * @qqgroup      1137764231（星海音乐 & 科网技术交流群）
  * @license      仅供学习交流，请支持正版
  */
 
@@ -612,5 +608,6 @@ on(EVENT_NAMES.request, async ({ action, source, info }) => {
     send(EVENT_NAMES.inited, { openDevMode: false, status: true, sources });
     probeDomains();
     fetchIp();
-    checkUpdate();
+    // Uaena 每日远程更新统一管理，关闭脚本自带更新弹窗
+// checkUpdate();
 })();
