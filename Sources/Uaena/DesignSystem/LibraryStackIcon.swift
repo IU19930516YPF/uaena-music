@@ -170,7 +170,7 @@ extension XiangshengDeIcon {
     /// Template bitmap for system tab bars, which only accept images.
     @MainActor static let tabBarImage: UIImage = {
         if let image = XiangshengDeIconImage.platformImage {
-            let size = CGSize(width: 22, height: 22)
+            let size = CGSize(width: 25, height: 25)
             let rendered = UIGraphicsImageRenderer(size: size).image { _ in
                 image.draw(in: CGRect(origin: .zero, size: size))
             }
