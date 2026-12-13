@@ -89,32 +89,49 @@ final class CustomSourceStore: ObservableObject {
     private func installPresetSourcesIfNeeded() {
         let seededKey = "preset.sources.seeded.v1"
         // Every launch:补齐 missing preset sources (upgrade over a build
-        // whose seeding failed must still get all 19), enable preset ones.
+        // whose seeding failed must still get all 20), enable preset ones.
         let presets: [(file: String, path: String)] = [
             ("changqing", "changqing/latest.js"), ("huanyin", "huanyin/latest.js"),
             ("qdy", "qdy/latest.js"), ("feichangdao", "feichangdao/latest.js"),
             ("fish", "fish/latest.js"), ("flower", "flower/latest.js"),
-            ("grass", "grass/latest.js"), ("helloworld", "helloworld/latest.js"),
-            ("huibq", "huibq/latest.js"), ("hyw", "hyw/latest.js"),
+            ("grass", "grass/latest.js"), ("helloworld", "https://anhe-player.loc.cc/sources/650f22588d.js"),
+            ("huibq", "huibq/latest.js"), ("hyw", "https://anhe-player.loc.cc/sources/34b1ef10ee.js"),
             ("ikun", "archive/ikun/latest.js"), ("jiexiang", "jiexiang/latest.js"),
             ("juhe", "juhe/latest.js"), ("qingliang", "qingliang/latest.js"),
             ("sixyin", "archive/sixyin/latest.js"), ("suyin", "suyin/latest.js"),
             ("xinghai", "xinghai/latest.js"), ("xinglan", "xinglan/latest.js"),
             ("yuningxi", "yuningxi/latest.js"),
+            ("qixian", "https://anhe-player.loc.cc/sources/45d10645f1.js"),
         ]
         var added = 0
         for preset in presets {
             let id = "preset-\(preset.file)"
-            if let index = sources.firstIndex(where: { $0.id == id }) {
-                if !sources[index].isEnabled { sources[index].isEnabled = true; added += 1 }
-                continue
-            }
-            guard true,
-                  let url = PresetResources.file("Sources/\(preset.file).js"),
+            guard let url = PresetResources.file("Sources/\(preset.file).js"),
                   let text = try? String(contentsOf: url, encoding: .utf8),
                   !text.isEmpty, text.utf8.count <= Self.maximumScriptSize else { continue }
             let header = Self.header(of: text)
             let name = header["name"].flatMap { $0.isEmpty ? nil : $0 } ?? preset.file
+            let sourceURL = preset.path.hasPrefix("https://")
+                ? preset.path
+                : "https://cdn.jsdelivr.net/gh/pdone/lx-music-source@main/\(preset.path)"
+            if let index = sources.firstIndex(where: { $0.id == id }) {
+                // Zero-operation upgrade: bundled preset script replaces the
+                // previously seeded copy whenever it changes (e.g. HYW
+                // v1.3.0, helloworld v260925 in 0.6.6).
+                if sources[index].script != text || !sources[index].isEnabled {
+                    sources[index].name = String(name.prefix(48))
+                    sources[index].summary = String((header["description"] ?? "").prefix(200))
+                    sources[index].version = String((header["version"] ?? "").prefix(24))
+                    sources[index].author = String((header["author"] ?? "").prefix(48))
+                    sources[index].homepage = String((header["homepage"] ?? "").prefix(200))
+                    sources[index].script = text
+                    sources[index].sourceURL = sourceURL
+                    sources[index].isEnabled = true
+                    sources[index].capabilities = nil
+                    added += 1
+                }
+                continue
+            }
             guard !sources.contains(where: { $0.name == String(name.prefix(48)) }) else { continue }
             sources.append(CustomSource(
                 id: id,
@@ -124,7 +141,7 @@ final class CustomSourceStore: ObservableObject {
                 author: String((header["author"] ?? "").prefix(48)),
                 homepage: String((header["homepage"] ?? "").prefix(200)),
                 script: text,
-                sourceURL: "https://cdn.jsdelivr.net/gh/pdone/lx-music-source@main/\(preset.path)",
+                sourceURL: sourceURL,
                 isEnabled: true,
                 importedAt: Date(),
                 capabilities: nil))
