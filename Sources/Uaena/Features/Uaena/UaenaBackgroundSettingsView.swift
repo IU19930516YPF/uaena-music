@@ -95,8 +95,6 @@ struct UaenaBackgroundSettingsView: View {
         .navigationTitle("自定义背景")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
         #endif
         .onAppear {
             guard !loaded else { return }
@@ -228,7 +226,10 @@ struct UaenaBackgroundCustomizeButton: View {
                                             pageTitle: pageTitle,
                                             onChange: onChange)
             }
-            #if os(macOS)
+            #if os(iOS)
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            #elseif os(macOS)
             .frame(minWidth: 420, minHeight: 560)
             #endif
         }

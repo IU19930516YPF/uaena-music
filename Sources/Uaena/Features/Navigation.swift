@@ -695,17 +695,13 @@ struct PlayerClearanceSpacer: View {
             // always reserve mini-player + tab-bar clearance so the last row
             // can scroll fully clear and stay tappable.
             Color.clear.frame(
-                height: player.hasCurrentTrack
-                    ? Theme.Layout.FloatingChrome.fullChromeClearance
-                    : Theme.Layout.FloatingChrome.tabBarClearance
+                height: Theme.Layout.FloatingChrome.fullChromeClearance
             )
         } else {
             // On iOS < 26, customTabInterface floats above content and requires
             // explicit bottom clearance.
             Color.clear.frame(
-                height: player.hasCurrentTrack
-                    ? Theme.Layout.FloatingChrome.fullChromeClearance
-                    : Theme.Layout.FloatingChrome.tabBarClearance
+                height: Theme.Layout.FloatingChrome.fullChromeClearance
             )
         }
         #else

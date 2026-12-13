@@ -1590,6 +1590,7 @@ private struct PlayerChromeTopOverlay: ViewModifier {
                 VStack(spacing: 8) {
                     if !chrome.showNowPlaying, let toast = toasts.current {
                         ToastView(toast: toast)
+                            .allowsHitTesting(false)
                             .frame(maxWidth: 460)
                             .padding(.horizontal, 16)
                             .transition(.move(edge: .top).combined(with: .opacity))
