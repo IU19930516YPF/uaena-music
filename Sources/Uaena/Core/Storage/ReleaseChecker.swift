@@ -35,8 +35,12 @@ enum ReleaseChecker {
 
     /// Newer by version, then by build number within the same version.
     static func isNewer(_ release: Release) -> Bool {
-        if isNewer(release.version, than: currentVersion) { return true }
-        if release.version == currentVersion, let build = release.build { return build > currentBuild }
+        let remote = release.version.trimmingCharacters(in: .whitespaces)
+            .lowercased().hasPrefix("v") ? String(release.version.dropFirst()) : release.version
+        if isNewer(remote, than: currentVersion) { return true }
+        // 同版本绝不提示（构建号缺失/相等/更低都不弹），
+        // 避免已是最新还重复提示更新。
+        if remote == currentVersion, let build = release.build { return build > currentBuild }
         return false
     }
 
@@ -72,8 +76,10 @@ enum ReleaseChecker {
         let ipaURL = (ipa?["browser_download_url"] as? String).flatMap(URL.init)
         let ipaSize = (ipa?["size"] as? NSNumber)?.int64Value
         let notes = (obj["body"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let build = notes.range(of: #"(?:构建|build)[:： ]*(\d+)"#, options: .regularExpression)
-            .flatMap { Int(notes[$0].filter(\.isNumber)) }
+        // 只认说明首行的构建号，正文里提到的旧构建号不能误判为新版。
+        let firstLine = notes.split(separator: "\n").first.map(String.init) ?? ""
+        let build = firstLine.range(of: #"(?:构建|build)[:： ]*(\d+)"#, options: .regularExpression)
+            .flatMap { Int(firstLine[$0].filter(\.isNumber)) }
         return Release(version: tag.hasPrefix("v") ? String(tag.dropFirst()) : tag,
                        build: build, notes: notes, url: url, ipaURL: ipaURL, ipaSize: ipaSize)
     }

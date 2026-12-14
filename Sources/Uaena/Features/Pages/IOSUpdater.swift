@@ -61,6 +61,8 @@ final class IOSUpdater: NSObject, ObservableObject {
     /// `download(_:)` before the task starts, then read once from the download
     /// delegate queue — the download is single-flight, so this hand-off is safe.
     nonisolated(unsafe) private var pendingDownloadFilename = "Uaena.ipa"
+    /// 断点续传数据：下载中断后换镜像接着下，不从头来。
+    nonisolated(unsafe) private var resumeData: Data?
 
     func check(interactive: Bool) {
         // Keep a network update sheet from stealing input during transition UI tests.
@@ -203,10 +205,15 @@ final class IOSUpdater: NSObject, ObservableObject {
     /// 下载文件不完整/临时文件被回收后直接解包所致。
     private func downloadIPAVerified(from url: URL, expectedSize: Int64?) async throws -> URL {
         var lastError: Error?
+        // 多镜像：直连失败自动换加速镜像重下（断点续传接着下）。
+        let mirrors = [url,
+                       URL(string: "https://ghfast.top/" + url.absoluteString),
+                       URL(string: "https://gh-proxy.com/" + url.absoluteString)]
+            .compactMap { $0 }
         for attempt in 1...3 {
             do {
                 phase = .downloading(0)
-                let local = try await downloadIPA(from: url)
+                let local = try await downloadIPA(from: mirrors[min(attempt - 1, mirrors.count - 1)])
                 phase = .working("正在校验下载包…")
                 let size = (try? FileManager.default.attributesOfItem(atPath: local.path)[.size] as? NSNumber)?.int64Value ?? 0
                 if let expectedSize, expectedSize > 0, size != expectedSize {
@@ -236,7 +243,8 @@ final class IOSUpdater: NSObject, ObservableObject {
         let session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
         return try await withCheckedThrowingContinuation { continuation in
             progressContinuation = continuation
-            let task = session.downloadTask(with: url)
+            let task = resumeData.map { session.downloadTask(withResumeData: $0) }
+                ?? session.downloadTask(with: url)
             downloadTask = task
             task.resume()
         }
@@ -294,6 +302,7 @@ extension IOSUpdater: URLSessionDownloadDelegate {
         var ok = (try? { try FileManager.default.moveItem(at: location, to: dest); return true }()) ?? false
         if !ok { ok = (try? { try FileManager.default.copyItem(at: location, to: dest); return true }()) ?? false }
         let result = dest
+        resumeData = nil
         Task { @MainActor in
             if ok, FileManager.default.fileExists(atPath: result.path) {
                 self.progressContinuation?.resume(returning: result)
@@ -308,6 +317,9 @@ extension IOSUpdater: URLSessionDownloadDelegate {
     nonisolated func urlSession(_ session: URLSession, task: URLSessionTask,
                                 didCompleteWithError error: Error?) {
         guard let error else { return }
+        if let data = (error as NSError).userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
+            resumeData = data
+        }
         Task { @MainActor in
             self.progressContinuation?.resume(throwing: error)
             self.progressContinuation = nil
