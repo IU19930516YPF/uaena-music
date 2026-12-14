@@ -1,8 +1,10 @@
 // Uaena 内置自签名（机主个人使用）：证书只导入一次存手机本地（密码钥匙串），
 // 点「立即更新」后自动下载、自动签名、半本地 HTTP 服务器 + itms-services 弹系统安装确认。
 // 全本地通配符 HTTPS 证书服务已停运、证书被吊销过期（2026-12-14 查明），
-// 改 Feather/KSign 官方半本地路线：本机局域网地址 HTTP 托管清单与包，
-// Safari 打开安装页跳转 itms-services，不再依赖任何外部证书。
+// 改半本地路线（签名软件 0.1.3 实测）：iOS 要求清单必须是可信 HTTPS，
+// 本地 http 清单被系统拒绝卡“准备”；清单由 api.palera.in/genPlist 按参数
+// 生成（只发包名/应用名/版本/本地取包地址，不上传 IPA 与证书），
+// 包走 127.0.0.1 本地服务器，Safari 打开安装页跳转 itms-services。
 // 签名核心 Zsign、本地服务器做法源自开源 Feather（GPL-3.0）同类机制。
 #if os(iOS)
 import Foundation
@@ -194,8 +196,8 @@ final class UaenaSelfSigner {
         }.value
         manifestFetched = false
         payloadFetched = false
-        let host = try startServer(ipa: signedIPA, version: version)
-        guard let url = URL(string: "http://\(host):\(port)/install")
+        try startServer(ipa: signedIPA, version: version)
+        guard let url = URL(string: "http://127.0.0.1:\(port)/install")
         else { throw NSError(domain: "UaenaSelfSign", code: 3,
                              userInfo: [NSLocalizedDescriptionKey: "安装页地址生成失败"]) }
         return url
@@ -235,28 +237,32 @@ final class UaenaSelfSigner {
         return signedIPA
     }
 
-    /// 半本地服务器：纯 HTTP 绑 0.0.0.0，清单与包地址用本机局域网 IP
-    /// （无局域网时退 127.0.0.1）。返回对外主机名。
-    private func startServer(ipa: URL, version: String) throws -> String {
+    /// 半本地服务器：纯 HTTP 绑 0.0.0.0，取包地址用 127.0.0.1 回环；
+    /// 清单走 api.palera.in/genPlist 可信 HTTPS 生成。
+    private func startServer(ipa: URL, version: String) throws {
         server?.shutdown()
         var env = try Environment.detect()
         try LoggingSystem.bootstrap(from: &env)
         let app = Application(env)
         app.threadPool = .init(numberOfThreads: 1)
-        let host = Self.localAddress() ?? "127.0.0.1"
-        app.http.server.configuration.hostname = host
+        app.http.server.configuration.hostname = "127.0.0.1"
         app.http.server.configuration.address = .hostname("0.0.0.0", port: port)
         app.http.server.configuration.port = port
-        let manifest: [String: Any] = ["items": [[
-            "assets": [["kind": "software-package",
-                        "url": "http://\(host):\(port)/app.ipa"]],
-            "metadata": ["bundle-identifier": "app.uaena.music",
-                         "bundle-version": version,
-                         "kind": "software", "title": "Uaena Music"],
-        ]]]
-        let manifestData = (try? PropertyListSerialization.data(
-            fromPropertyList: manifest, format: .xml, options: .zero)) ?? Data()
-        let itms = "itms-services://?action=download-manifest&url=http://\(host):\(port)/manifest.plist"
+        // 清单 HTTPS 托管生成：只发包名/应用名/版本/本地取包地址。
+        var comps = URLComponents()
+        comps.scheme = "https"
+        comps.host = "api.palera.in"
+        comps.path = "/genPlist"
+        comps.queryItems = [
+            .init(name: "bundleid", value: "app.uaena.music"),
+            .init(name: "name", value: "Uaena Music"),
+            .init(name: "version", value: version),
+            .init(name: "fetchurl", value: "http://127.0.0.1:\(port)/app.ipa"),
+        ]
+        let manifestURL = comps.url?.absoluteString ?? ""
+        // 清单地址自带 ? 与 &，整体百分号编码防系统截断。
+        let encoded = manifestURL.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? manifestURL
+        let itms = "itms-services://?action=download-manifest&url=\(encoded)"
         app.get("install") { _ in
             Response(status: .ok, headers: ["Content-Type": "text/html; charset=utf-8"],
                      body: .init(string: "<html><head><meta charset=\"utf-8\"></head>"
@@ -265,18 +271,12 @@ final class UaenaSelfSigner {
                         + "<p><a style=\"color:#ff5a5a;font-size:20px\" href=\"\(itms)\">没有弹出？点这里安装</a></p>"
                         + "<script>window.location=\"\(itms)\"</script></body></html>"))
         }
-        app.get("manifest.plist") { _ in
-            Task { @MainActor in UaenaSelfSigner.shared.manifestFetched = true }
-            return Response(status: .ok, headers: ["Content-Type": "text/xml"],
-                            body: .init(data: manifestData))
-        }
         app.get("app.ipa") { req in
             Task { @MainActor in UaenaSelfSigner.shared.payloadFetched = true }
             return req.fileio.streamFile(at: ipa.path)
         }
         try app.server.start()
         server = app
-        return host
     }
 
     /// 本机局域网 IPv4（Wi-Fi en0 优先，其次蜂窝 pdp_ip0）。

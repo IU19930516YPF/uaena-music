@@ -139,16 +139,25 @@ final class IOSUpdater: NSObject, ObservableObject {
         presenter.present(SFSafariViewController(url: url), animated: true)
     }
 
-    /// 看门狗：25 秒内系统没取走安装清单 = 安装确认没弹出，
-    /// 给中文原因与重试/换方式，绝不无限卡在“准备”。
+    /// 看门狗：25 秒内系统没来取包 = 安装确认没弹出（清单走可信
+    /// HTTPS 托管，本地只观察取包），先关 Safari 弹层再给中文原因
+    /// 与重试/换方式，绝不无限卡在“准备”。
     private func armInstallWatchdog(release: ReleaseChecker.Release) {
         installWatchdog?.cancel()
         installWatchdog = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(25))
             guard !Task.isCancelled, let self else { return }
-            if !UaenaSelfSigner.shared.manifestFetched {
-                phase = .failed("系统安装确认长时间没有弹出，可能是本地安装服务没被系统取到。"
-                    + "请确认 Wi-Fi 已连接后点「重试更新」；仍不行可改用下方「下载 IPA」"
+            if !UaenaSelfSigner.shared.payloadFetched {
+                // 先关掉 Safari 安装页弹层，失败提示才看得见。
+                if let scene = UIApplication.shared.connectedScenes
+                    .first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene,
+                   let root = scene.keyWindow?.rootViewController {
+                    var top = root
+                    while let next = top.presentedViewController { top = next }
+                    if top is SFSafariViewController { top.dismiss(animated: true) }
+                }
+                phase = .failed("系统安装确认长时间没有弹出，可能是清单生成服务暂时不可用。"
+                    + "请确认网络正常后点「重试更新」；仍不行可改用下方「下载 IPA」"
                     + "交给 Uaena签名或全能签安装。")
                 showSheet = true
             }

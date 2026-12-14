@@ -14,7 +14,7 @@ permissions:
 
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-  VERSION: "0.6.21" # 白边+证书+闪退根因官方0.1.7+半本地
+  VERSION: "0.6.21" # 白边+证书+闪退根因+清单HTTPS半本地
   BUILD_NUMBER: "123"
 
 jobs:
