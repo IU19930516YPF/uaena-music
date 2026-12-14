@@ -870,7 +870,16 @@ public struct IOSMainWindow: View {
                 // 背景图透出，转场全程任何一层都不露白。
                 window.backgroundColor = .black
                 installTransitionBackdrop(in: window, appearance: appearance)
-                window.rootViewController?.view.backgroundColor = .clear
+                if let rootView = window.rootViewController?.view {
+                    rootView.backgroundColor = .clear
+                    // 回前台界面空白修复（机主 20:25 手动杀进程重进）：
+                    // 根视图强制可见并提到背景垫层之上，重新布局。
+                    rootView.isHidden = false
+                    rootView.alpha = 1
+                    window.bringSubviewToFront(rootView)
+                    rootView.setNeedsLayout()
+                    rootView.layoutIfNeeded()
+                }
             }
         }
     }
