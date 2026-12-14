@@ -101,6 +101,34 @@ final class IOSUpdater: NSObject, ObservableObject {
     /// installed it fetches and installs the IPA with its own privileges and
     /// relaunches; if it is not, `open` fails and we point the user at the
     /// manual download.
+    /// Uaena签名 path (机主 2026-12-14 定版): hand the IPA URL to our own
+    /// signer app, which downloads it, signs with the owner's imported
+    /// certificate automatically, and pops the system install prompt.
+    /// One tap here, one tap on the system prompt — like the App Store.
+    /// If Uaena签名 is not installed yet, fall back to download + share.
+    func installViaUaenaSign(_ release: ReleaseChecker.Release) {
+        guard let ipaURL = release.ipaURL else {
+            openReleasePage(release)
+            return
+        }
+        let encoded = ipaURL.absoluteString
+            .addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ipaURL.absoluteString
+        guard let url = URL(string: "uaenasign://install?url=\(encoded)") else {
+            download(release)
+            return
+        }
+        UIApplication.shared.open(url) { [weak self] success in
+            Task { @MainActor in
+                if success {
+                    self?.phase = .handedOff
+                } else {
+                    // Uaena签名 not installed yet: old manual path.
+                    self?.download(release)
+                }
+            }
+        }
+    }
+
     func installViaTrollStore(_ release: ReleaseChecker.Release) {
         guard let ipaURL = release.ipaURL else {
             openReleasePage(release)
@@ -263,10 +291,14 @@ struct IOSUpdaterSheet: View {
                     }
                     .frame(maxHeight: 180)
                 }
-                Text("这是强制更新，更新后才能继续使用。点「立即更新」下载 IPA 后导入你的签名工具签名安装；装了 TrollStore（巨魔）可自动安装")
+                Text("这是强制更新，更新后才能继续使用。点「立即更新」会自动交给 Uaena签名下载、签名，最后点一下系统安装确认即可，像 App Store 一样")
                     .font(Theme.Typography.caption).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                primaryButton("立即更新") { updater.download(release) }
+                primaryButton("立即更新") { updater.installViaUaenaSign(release) }
+                Button("下载 IPA 手动签名") { updater.download(release) }
+                    .buttonStyle(.plain)
+                    .font(Theme.Typography.body.weight(.medium))
+                    .foregroundStyle(Theme.accent)
                 Button("自动安装（TrollStore）") { updater.installViaTrollStore(release) }
                     .buttonStyle(.plain)
                     .font(Theme.Typography.body.weight(.medium))
@@ -290,8 +322,8 @@ struct IOSUpdaterSheet: View {
             case .handedOff:
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 44)).foregroundStyle(.green)
-                Text("已移交 TrollStore 安装").font(Theme.Typography.cardTitle)
-                Text("请在 TrollStore 中完成安装").font(Theme.Typography.caption).foregroundStyle(.secondary)
+                Text("已交给 Uaena签名").font(Theme.Typography.cardTitle)
+                Text("它会自动下载、签名，弹出系统安装确认时点一下安装即可").font(Theme.Typography.caption).foregroundStyle(.secondary)
                 doneButton
 
             case .failed(let message):
@@ -304,7 +336,7 @@ struct IOSUpdaterSheet: View {
                     .font(Theme.Typography.caption).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                 if let release = updater.lastRelease {
-                    primaryButton("重试更新") { updater.download(release) }
+                    primaryButton("重试更新") { updater.installViaUaenaSign(release) }
                 } else {
                     primaryButton("重新检查") { updater.check(interactive: true) }
                 }
