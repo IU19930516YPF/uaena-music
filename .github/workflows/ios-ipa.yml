@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26] # 豆包修复：收窄到手机版+iPad版两任务，8任务抢跑排队超时取消
+        os: [macos-26] # 豆包修复：收窄到手机版+iPad版两任务,0.6.25手机版补构建，8任务抢跑排队超时取消
         family: [1, 2] # 1=iPhone版 2=iPad版（机主定双版本）
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
