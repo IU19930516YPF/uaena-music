@@ -151,7 +151,7 @@ struct QMCDecryptor: Sendable {
 
     static func deriveKey(_ ekey: String) throws -> [UInt8] {
         let trimmed = ekey.trimmingCharacters(in: .whitespacesAndNewlines.union(.controlCharacters))
-        guard var raw = Data(base64Encoded: trimmed, options: .ignoreUnknownCharacters).map { Array($0) } else {
+        guard var raw = Data(base64Encoded: trimmed, options: .ignoreUnknownCharacters).map({ Array($0) }) else {
             throw Failure.invalidKey
         }
         if raw.starts(with: v2Prefix) {
