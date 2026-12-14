@@ -117,7 +117,6 @@ struct IOSNowPlayingPresentation<Content: View>: View {
     /// The zoom presentation (iOS 18+) closes by its own drag; before it the
     /// cover has no system gesture, so a tap on the handle closes it too.
     private var handleTapDismisses: Bool {
-        if #available(iOS 18.0, *) { return false }
         return true
     }
 
