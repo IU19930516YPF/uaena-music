@@ -6,7 +6,7 @@
       "name": "波点音乐",
       "version": "1.0.1",
       "description": "接入波点音乐，支持扫码登录、曲库与歌单管理、搜索、首页推荐、排行榜与发现浏览。按登录账号权限支持标准至 Hi-Res、臻品音质、臻品全景声及臻品母带播放，并提供逐字歌词与评论。请求签名与登录流程移植自 bodian-music-api（AGPL-3.0）。",
-      "author": "coda-plugins",
+      "author": "Uaena",
       "url": "https://cdn.jsdelivr.net/gh/GJY1026/coda-plugins@main/plugins/bodian.codaplugin",
       "sha256": "c5ba9a4b911787ff7f23580d38a3cff51cf19cf7e0b630693daf70ba693c09a5"
     },
@@ -33,7 +33,7 @@
       "name": "汽水音乐",
       "version": "1.1.1",
       "description": "接入汽水音乐，支持扫码与短信登录、曲库与歌单管理、搜索、首页推荐、电台、排行榜与发现浏览。按登录账号权限支持标准至 Hi-Res 及全景声播放，并提供逐字歌词与评论。协议参考 guowenye/qishui-api（MIT）、libresoda（AGPL-3.0）与 SodaM 的公开签名服务。",
-      "author": "coda-plugins",
+      "author": "Uaena",
       "url": "https://cdn.jsdelivr.net/gh/GJY1026/coda-plugins@main/plugins/qishui.codaplugin",
       "sha256": "bd235de744e7d784bdc32f302266c8f525180f1aa4382f4b566c8e67eeb8c4fc"
     },
