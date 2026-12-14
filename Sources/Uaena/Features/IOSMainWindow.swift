@@ -878,7 +878,7 @@ public struct IOSMainWindow: View {
     public var body: some View {
         presentationRoot
             .id(foregroundGeneration)
-            .background { UaenaBackgroundLayer() }
+            .background { UaenaBackgroundLayer().id(foregroundGeneration) }
             .modifier(UaenaSplashOverlay())
             .environment(\.nowPlayingTransitionNamespace, nowPlayingTransition)
             .modifier(PlayerChromeGate { showsNowPlaying in
@@ -933,20 +933,18 @@ public struct IOSMainWindow: View {
                 IOSUpdaterSheet()
             }
             .onChange(of: scenePhase) { phase in
-                // Back to foreground: re-check (throttled inside).
-                if phase == .active {
-                    IOSUpdater.shared.checkIfDue()
-                    Self.applyWindowStyle(settings.appearance)
-                    if wasBackgrounded {
-                        wasBackgrounded = false
-                        foregroundGeneration += 1
-                    }
-                }
-                if phase == .background {
-                    wasBackgrounded = true
-                    // 进后台先瘦身：图片内存缓存清掉，降后台被回收概率。
-                    ImageCache.shared.trimMemory()
-                }
+                if phase == .active { handleForeground() }
+                if phase == .background { handleBackground() }
+            }
+            // iPad 上 scenePhase 回前台不一定更新（代码里已有先例），
+            // 再用 UIKit 通知兜底，确保切出去再回来一定重建内容层。
+            .onReceive(NotificationCenter.default.publisher(
+                for: UIApplication.didBecomeActiveNotification)) { _ in
+                handleForeground()
+            }
+            .onReceive(NotificationCenter.default.publisher(
+                for: UIApplication.didEnterBackgroundNotification)) { _ in
+                handleBackground()
             }
             .task {
                 // Hourly re-check while the app stays open.
@@ -958,6 +956,20 @@ public struct IOSMainWindow: View {
             .loginSheet(isPresented: $showLogin)
             .modifier(PlayerChromeTopOverlay(toasts: toasts))
             .animation(.spring(duration: 0.3), value: toasts.current)
+    }
+
+    private func handleForeground() {
+        IOSUpdater.shared.checkIfDue()
+        Self.applyWindowStyle(settings.appearance)
+        if wasBackgrounded {
+            wasBackgrounded = false
+            foregroundGeneration += 1
+        }
+    }
+
+    private func handleBackground() {
+        wasBackgrounded = true
+        ImageCache.shared.trimMemory()
     }
 
     /// The player loads its own artwork; the shared copy serves the ambient background.
