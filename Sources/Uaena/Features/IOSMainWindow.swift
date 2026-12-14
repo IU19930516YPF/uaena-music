@@ -880,6 +880,7 @@ public struct IOSMainWindow: View {
             .id(foregroundGeneration)
             .background { UaenaBackgroundLayer().id(foregroundGeneration) }
             .modifier(UaenaSplashOverlay())
+            .onAppear { UaenaDiag.note("app_open") }
             .environment(\.nowPlayingTransitionNamespace, nowPlayingTransition)
             .modifier(PlayerChromeGate { showsNowPlaying in
                 OfflinePlaybackAlert(player: player, onDownloads: { openDestination(.downloaded) }, enabled: !showsNowPlaying)
