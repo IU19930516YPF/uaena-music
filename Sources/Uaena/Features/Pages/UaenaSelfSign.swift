@@ -128,7 +128,23 @@ final class UaenaSelfSigner {
     private let port = Int.random(in: 4000...8000)
 
     /// 下载好的 IPA → 解包 → 证书签名 → 打包 → 本地服务器 → 系统安装确认。
+    /// 解包/签名/打包是 23MB 级同步重活，绝不能在主线程跑：主线程
+    /// 本就长期高负载（日志主线程 97%、温度严重），同步堵住数秒会
+    /// 被系统看门狗回收表现为闪退（机主 2026-12-14 18:43 反馈）。
+    /// 重活全挪后台线程，主线程只起服务器与弹安装确认。
     func signAndInstall(ipaURL: URL, version: String) async throws {
+        let signedIPA = try await Task.detached(priority: .userInitiated) {
+            try await Self.prepareSignedIPA(ipaURL: ipaURL, version: version)
+        }.value
+        try startServer(ipa: signedIPA, version: version)
+        let host = commonName() ?? "127.0.0.1"
+        let manifest = "https://\(host):\(port)/manifest.plist"
+        guard let url = URL(string: "itms-services://?action=download-manifest&url=\(manifest)")
+        else { throw NSError(domain: "UaenaSelfSign", code: 3) }
+        await UIApplication.shared.open(url)
+    }
+
+    private nonisolated static func prepareSignedIPA(ipaURL: URL, version: String) async throws -> URL {
         let fm = FileManager.default
         let work = fm.temporaryDirectory.appendingPathComponent("uaena-selfsign", isDirectory: true)
         try? fm.removeItem(at: work)
@@ -159,12 +175,7 @@ final class UaenaSelfSigner {
                                       userInfo: [NSLocalizedDescriptionKey: "签名失败，请检查证书与密码"]) }
         let signedIPA = work.appendingPathComponent("Uaena-\(version)-signed.ipa")
         try Zip.zipFiles(paths: [payload], zipFilePath: signedIPA, password: nil, progress: nil)
-        try startServer(ipa: signedIPA, version: version)
-        let host = commonName() ?? "127.0.0.1"
-        let manifest = "https://\(host):\(port)/manifest.plist"
-        guard let url = URL(string: "itms-services://?action=download-manifest&url=\(manifest)")
-        else { throw NSError(domain: "UaenaSelfSign", code: 3) }
-        await UIApplication.shared.open(url)
+        return signedIPA
     }
 
     private func commonName() -> String? {

@@ -65,12 +65,12 @@ public final class ThermalGovernor: ObservableObject {
     var fluidFrameRate: Int {
         // Safe mode after a crash: static backdrop only.
         fluidBackgroundEnabled && !PlaybackGuard.safeMode
-            ? remoteValue(remoteFluidFrameRates, [24, 18, 12, 0]) : 0
+            ? remoteValue(remoteFluidFrameRates, [24, 18, 6, 0]) : 0
     }
 
     /// 歌词时钟间隔（毫秒）。
     var lyricClockMilliseconds: Int {
-        remoteValue(remoteLyricClockMilliseconds, [50, 66, 100, 200])
+        remoteValue(remoteLyricClockMilliseconds, [50, 66, 150, 250])
     }
 
     /// 严重以上跳过 AutoMix 智能分析（BeatNet），走普通交叉淡化。
