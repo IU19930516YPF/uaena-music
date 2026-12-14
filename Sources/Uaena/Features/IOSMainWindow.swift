@@ -960,6 +960,7 @@ public struct IOSMainWindow: View {
     }
 
     private func handleForeground() {
+        UaenaDiag.note(wasBackgrounded ? "foreground_rebuild" : "foreground")
         IOSUpdater.shared.checkIfDue()
         Self.applyWindowStyle(settings.appearance)
         if wasBackgrounded {
@@ -969,6 +970,7 @@ public struct IOSMainWindow: View {
     }
 
     private func handleBackground() {
+        UaenaDiag.note("background")
         wasBackgrounded = true
         ImageCache.shared.trimMemory()
     }
