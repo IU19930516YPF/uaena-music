@@ -142,6 +142,7 @@ struct NowPlayingView: View {
             await player.loadCurrentLyricsIfNeeded()
         }
         #endif
+        .onAppear { UaenaDiag.note("player_view_appear") }
         .onChange(of: player.currentTrack?.id) { _ in
             if playlistTrack != nil { playlistTrack = player.currentTrack }
             iPadComments = iPadPanel == .comments
