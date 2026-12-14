@@ -1,0 +1,114 @@
+name: iOS IPA macos15 (unsigned)
+
+on:
+  workflow_dispatch:
+  # Bumping VERSION/BUILD_NUMBER in this file is the release action (0.6.12 also carries pitch/speed):
+  # pushing it builds the IPA and publishes the GitHub Release the
+  # in-app updater reads.
+  push:
+    branches: [main]
+    paths: [".github/workflows/ios-ipa.yml"]
+
+permissions:
+  contents: write
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+  VERSION: "0.6.24" # 同版本同构建绝不提示更新+更新说明改用户话
+  BUILD_NUMBER: "126"
+
+jobs:
+  ios-ipa:
+    # Single macos-15 job (2026-12-14): the macos-26+macos-15 matrix with
+    # several dispatched runs meant up to 6 jobs queueing at once, all
+    # cancelled by GitHub after ~20 minutes with no runner and no steps
+    # executed. macos-15 image carries Xcode 26.3 (17C529) exactly, and
+    # its queue is usually shorter. One run, queued to the end.
+    # 2026-12-14 06:24 CST: macos-15 queue cancelled run 49170525162 after
+    # ~15min with no runner (same all night). Try macos-26 queue; the Xcode
+    # step still pins 26.3 / newest 26.x and fails loudly if none exists.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15]
+        family: [1, 2] # 1=iPhone版 2=iPad版（机主定双版本）
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode (26.3 preferred, newest 26.x fallback)
+        run: |
+          if [ ! -d "$DEVELOPER_DIR" ]; then
+            FALLBACK=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+            [ -n "$FALLBACK" ] || { echo "No Xcode 26.x on this runner" >&2; ls /Applications | grep -i xcode >&2; exit 1; }
+            echo "DEVELOPER_DIR=$FALLBACK/Contents/Developer" >> "$GITHUB_ENV"
+            export DEVELOPER_DIR="$FALLBACK/Contents/Developer"
+          fi
+          echo "Using $DEVELOPER_DIR"
+          xcodebuild -version
+          swift --version
+
+      - name: Build unsigned iOS IPA
+        run: |
+          set +e
+          xcodebuild -workspace ios/UaenaIOS.xcworkspace -scheme UaenaIOS \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/ios-dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            TARGETED_DEVICE_FAMILY="${{ matrix.family }}" \
+            build > "$RUNNER_TEMP/xcodebuild.log" 2>&1
+          CODE=$?
+          tail -30 "$RUNNER_TEMP/xcodebuild.log"
+          if [ $CODE -ne 0 ]; then
+            grep -E 'error:' "$RUNNER_TEMP/xcodebuild.log" | head -20 | while IFS= read -r line; do echo "::error::$line"; done
+            exit $CODE
+          fi
+          set -e
+          APP="$RUNNER_TEMP/ios-dd/Build/Products/Release-iphoneos/UaenaIOS.app"
+          mkdir -p "$RUNNER_TEMP/payload/Payload" dist
+          cp -R "$APP" "$RUNNER_TEMP/payload/Payload/"
+          SUFFIX=$([ "${{ matrix.family }}" = "2" ] && echo iPad || echo iPhone)
+          (cd "$RUNNER_TEMP/payload" && zip -qry "$GITHUB_WORKSPACE/dist/UaenaMusic-$VERSION-$SUFFIX.ipa" Payload)
+          ls -la dist/
+
+      - name: Publish release for in-app update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Braces around $VERSION/$BUILD_NUMBER are load-bearing: on the
+          # macOS runner's bash, "$VERSION（" swallows the full-width
+          # parenthesis bytes into the variable name, so the version and
+          # build number vanished and the notes shipped as
+          # "Uaena Music ��构建 ��" (v0.6.10/13/14/15). The python pass
+          # also strips replacement chars and circled/symbol glyphs
+          # from the ledger excerpt so the in-app popup stays clean.
+          {
+            echo "Uaena Music ${VERSION}（构建 ${BUILD_NUMBER}）"
+            echo
+            awk -v v="## ${VERSION}" '$0 ~ "^" v {found=1; next} found && /^## / {exit} found' docs/UAENA-LEDGER.md
+          } | python3 -c '
+          import sys
+          text = sys.stdin.buffer.read().decode("utf-8", errors="replace")
+          for circled, plain in zip("①②③④⑤⑥⑦⑧⑨⑩", "1234567890"):
+              text = text.replace(circled, plain + ".")
+          text = text.replace("≤", "不超过").replace("≥", "不低于")
+          text = text.replace("→", "到").replace("\ufffd", "")
+          sys.stdout.buffer.write(text.encode("utf-8"))
+          ' > "$RUNNER_TEMP/release-notes.md"
+          cat "$RUNNER_TEMP/release-notes.md"
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release upload "v$VERSION" dist/UaenaMusic-$VERSION-*.ipa --clobber
+            gh release edit "v$VERSION" --title "Uaena Music $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
+          else
+            gh release create "v$VERSION" dist/UaenaMusic-$VERSION-*.ipa \
+              --title "Uaena Music $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: UaenaMusic-${{ matrix.family }}-unsigned
+          path: dist/UaenaMusic-${{ env.VERSION }}-*.ipa
+          if-no-files-found: error
