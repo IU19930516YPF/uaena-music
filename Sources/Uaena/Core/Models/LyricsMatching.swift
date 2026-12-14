@@ -126,6 +126,23 @@ enum LyricsMatching {
         let chosen = ranked.first { !$0.instrumental } ?? ranked.first
         return chosen.map { LyricsSelection(source: $0.candidate.source, response: $0.candidate.response) }
     }
+
+    /// 宽松兜底：严格匹配全灭时，歌名对得上且歌词合格的候选里挑
+    /// 时长最接近的一首。DJ 版/现场版时长歌手常与原版不同，严格分
+    /// 会全拒，但歌词本身是对的，不该让机主手动重新加载。
+    static func bestRelaxed(_ candidates: [LyricsCandidate], for track: Track) -> LyricsSelection? {
+        let usable = candidates.filter {
+            $0.source != .automatic
+                && titleMatch($0.title, track: track) != nil
+                && qualityScore($0.response, duration: track.duration, track: track) != nil
+                && !isInstrumental($0)
+        }
+        let chosen = usable.min {
+            abs(($0.duration ?? track.duration) - track.duration)
+                < abs(($1.duration ?? track.duration) - track.duration)
+        }
+        return chosen.map { LyricsSelection(source: $0.source, response: $0.response) }
+    }
 }
 
 /// Only successful automatic matches are cached, by full track metadata. Manual

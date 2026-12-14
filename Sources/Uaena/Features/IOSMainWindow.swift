@@ -859,7 +859,13 @@ public struct IOSMainWindow: View {
         case .dark: .dark
         }
         for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
-            for window in scene.windows { window.overrideUserInterfaceStyle = style }
+            for window in scene.windows {
+                window.overrideUserInterfaceStyle = style
+                // 播放页下滑缩小 zoom 转场时底层页面被系统缩放内缩，
+                // 露出的窗口底色默认白色成一圈白边（机主 2026-12-14
+                // 录屏反馈）；窗口底色改黑，转场全程不露白。
+                window.backgroundColor = .black
+            }
         }
     }
 

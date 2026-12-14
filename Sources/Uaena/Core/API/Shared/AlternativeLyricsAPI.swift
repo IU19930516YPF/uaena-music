@@ -175,7 +175,7 @@ enum AlternativeLyricsAPI {
                           onUpdate: (@Sendable (LyricsSelection) async -> Void)? = nil,
                           onChecked: SourceCheck? = nil,
                           loader: @escaping @Sendable (LyricsSource) async throws -> [LyricsCandidate]) async throws -> LyricsSelection {
-        let results = await withTaskGroup(of: (LyricsSource, [LyricsCandidate]?).self) { group in
+        let results: ([LyricsCandidate], Int) = await withTaskGroup(of: (LyricsSource, [LyricsCandidate]?).self) { group in
             for source in providers {
                 group.addTask {
                     // nil: the provider failed or ran out of time.
@@ -195,8 +195,9 @@ enum AlternativeLyricsAPI {
             }
             var all: [LyricsCandidate] = []
             var previousSource: LyricsSource?
+            var failedProviders = 0
             for await (source, candidates) in group {
-                guard let candidates else { continue }
+                guard let candidates else { failedProviders += 1; continue }
                 all.append(contentsOf: candidates)
                 guard !Task.isCancelled else { continue }
                 await onChecked?(source, LyricsMatching.best(candidates, for: track) != nil)
@@ -205,11 +206,18 @@ enum AlternativeLyricsAPI {
                     await onUpdate?(best)
                 }
             }
-            return all
+            return (all, failedProviders)
         }
         try Task.checkCancellation()
-        guard let selection = LyricsMatching.best(results, for: track) else { throw Failure.noMatch }
-        return selection
+        let (results, failedProviders) = results
+        if let selection = LyricsMatching.best(results, for: track) { return selection }
+        // 严格匹配全灭时宽松兜底：歌名对得上、歌词本身合格就用，
+        // DJ 版/翻唱版时长与歌手写法不同不该直接判无歌词（机主 2026-12-14
+        // 《青衣（可楼 DJ 版）》歌词加载失败）。
+        if let relaxed = LyricsMatching.bestRelaxed(results, for: track) { return relaxed }
+        // 有来源超时/出错时不能判「无歌词」：那会被负缓存 24 小时不再重试。
+        if failedProviders > 0 { throw Failure.invalidResponse }
+        throw Failure.noMatch
     }
 
     static func candidates(track: Track, source: LyricsSource) async throws -> [LyricsCandidate] {
@@ -286,8 +294,11 @@ enum AlternativeLyricsAPI {
                 song.duration > 0 ? song.duration : nil
             )
         }
+        let hits = matches.isEmpty
+            ? songs.filter { RecordingMatcher.titleMatch($0.name, target: RecordingTarget(track: track)) != nil }
+            : matches
         var results: [LyricsCandidate] = []
-        for song in matches.prefix(3) {
+        for song in hits.prefix(3) {
             try Task.checkCancellation()
             guard let response = try? await fetchLyrics(song),
                   response.nolyric != true,
@@ -390,7 +401,9 @@ enum AlternativeLyricsAPI {
                                       matchedByID: Bool = false) -> LyricsCandidate? {
         let candidate = LyricsCandidate(source: source, id: id, title: title, artists: artists,
                                         album: album, duration: duration, response: response, matchedByID: matchedByID)
-        return LyricsMatching.score(candidate, for: track) == nil ? nil : candidate
+        if LyricsMatching.score(candidate, for: track) != nil { return candidate }
+        // 严格分不过但歌名对得上：留给宽松兜底选，不在这里丢掉。
+        return LyricsMatching.titleMatch(title, track: track) != nil ? candidate : nil
     }
 
     private static func lrclib(_ track: Track) async throws -> [LyricsCandidate] {

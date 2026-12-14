@@ -2472,7 +2472,7 @@ final class PlayerService: ObservableObject {
         }
     }
 
-    private func fetchLyrics(for track: Track, generation: Int, source: LyricsSource, requestID: UUID, userInitiated: Bool) async {
+    private func fetchLyrics(for track: Track, generation: Int, source: LyricsSource, requestID: UUID, userInitiated: Bool, retried: Bool = false) async {
         defer { if lyricsRequestID == requestID { lyricsSourceLoading = false } }
         func isCurrent() -> Bool {
             lyricsRequestID == requestID && generation == resolveGeneration && currentTrack?.id == track.id
@@ -2489,7 +2489,10 @@ final class PlayerService: ObservableObject {
             guard !Task.isCancelled, isCurrent() else { return }
             showStoredLyrics(stored, source: source)
             showedStored = stored.response != nil
-            if offline || stored.isFresh(activeProviders: activeProviders) { return }
+            // 「没找到歌词」的负缓存不挡在线重试：上次可能是超时被误判，
+            // 挡 24 小时就一直停在歌词加载失败（机主 2026-12-14 反馈）。
+            if offline || (stored.response != nil && stored.isFresh(activeProviders: activeProviders)) { return }
+            if stored.response == nil { lyricsLoadFailed = false }
         }
         let checks = LyricsSourceChecks()
         do {
@@ -2524,6 +2527,15 @@ final class PlayerService: ObservableObject {
                                            activeProviders: LyricsSource.activeProviders), for: track)
         } catch {
             guard !Task.isCancelled, isCurrent() else { return }
+            // 自动重试一次再认输：超时/源抽风不该停在「重新加载」等机主点。
+            if !retried, lyrics == nil,
+               (error as? AlternativeLyricsAPI.Failure) != .noMatch {
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled, isCurrent() else { return }
+                await fetchLyrics(for: track, generation: generation, source: source,
+                                  requestID: requestID, userInitiated: userInitiated, retried: true)
+                return
+            }
             if (error as? AlternativeLyricsAPI.Failure) == .noMatch {
                 // "None found" is worth keeping too, so the song does not search again.
                 await keepLyrics(OfflineLyrics(requested: source, selection: nil, checks: await checks.values,
