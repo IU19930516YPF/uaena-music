@@ -12,8 +12,8 @@ workflows:
     environment:
       xcode: latest
       vars:
-        VERSION: "0.6.15"
-        BUILD_NUMBER: "117"
+        VERSION: "0.6.26"
+        BUILD_NUMBER: "128"
     triggering:
       events:
         - push
