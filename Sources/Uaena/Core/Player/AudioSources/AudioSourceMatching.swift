@@ -68,7 +68,7 @@ actor AudioSourceMatchCache {
     private var running: [Key: Task<ProviderSong?, Error>] = [:]
 
     func song(_ source: AudioSourceID, _ query: AudioSourceQuery,
-              search: @Sendable () async throws -> [ProviderSong]) async throws -> ProviderSong? {
+              search: @escaping @Sendable () async throws -> [ProviderSong]) async throws -> ProviderSong? {
         let key = Key(source: source, query: query)
         let now = Date()
         if let entry = entries[key], entry.expiry > now { return entry.song }

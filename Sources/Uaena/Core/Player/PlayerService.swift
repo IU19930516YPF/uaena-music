@@ -1291,7 +1291,7 @@ final class PlayerService: ObservableObject {
         guard clockIsActive else { return .seconds(1) }
         #if os(iOS)
         if UIApplication.shared.applicationState == .background {
-            return .milliseconds(ThermalGovernor.shared.level >= 2 ? 1000 : 500)
+            return .milliseconds(1000)
         }
         let showsLyrics = showNowPlaying || activePanel == .lyrics
         #else

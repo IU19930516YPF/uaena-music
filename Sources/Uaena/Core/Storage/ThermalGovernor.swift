@@ -63,7 +63,9 @@ public final class ThermalGovernor: ObservableObject {
 
     /// 流动背景目标帧率；临界时 0 = 暂停动画只留静态帧。
     var fluidFrameRate: Int {
-        fluidBackgroundEnabled ? remoteValue(remoteFluidFrameRates, [24, 18, 12, 0]) : 0
+        // Safe mode after a crash: static backdrop only.
+        fluidBackgroundEnabled && !PlaybackGuard.safeMode
+            ? remoteValue(remoteFluidFrameRates, [24, 18, 12, 0]) : 0
     }
 
     /// 歌词时钟间隔（毫秒）。
@@ -86,6 +88,7 @@ public final class ThermalGovernor: ObservableObject {
 
     private func applySpectrumGate() {
         // FFT 跳算步长：正常每跳都算，偏热隔一跳，严重隔三跳，临界暂停。
-        AudioSpectrum.fftStride = spectrumEnabled ? remoteValue(remoteFFTStrides, [2, 3, 6, Int.max]) : Int.max
+        AudioSpectrum.fftStride = spectrumEnabled && !PlaybackGuard.safeMode
+            ? remoteValue(remoteFFTStrides, [2, 3, 6, Int.max]) : Int.max
     }
 }

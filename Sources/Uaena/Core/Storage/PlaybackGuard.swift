@@ -7,6 +7,11 @@ import Foundation
 /// 成功播放一首后自动解除。远程配置可单独关升降调/锁屏歌词。
 public enum PlaybackGuard {
     private static let pendingKey = "uaena.playGuard.pendingStep"
+    /// Set while a song is sounding. If it survives to the next launch,
+    /// the process died mid-playback (2026-12-14 08:30 background play,
+    /// main thread pinned at 99-100%, then gone) rather than the user
+    /// pausing or the app closing cleanly.
+    private static let playingKey = "uaena.playGuard.playing"
     private static let safeModeKey = "uaena.playGuard.safeMode"
 
     /// 上次点播未确认播放就进程结束 -> 本次安全模式降级。
@@ -23,12 +28,16 @@ public enum PlaybackGuard {
     /// 启动时调用（recordLaunch 后）：检出上次未完成的点播。
     public static func checkAtLaunch() {
         let defaults = UserDefaults.standard
-        guard let step = defaults.string(forKey: pendingKey), !step.isEmpty else { return }
+        let step = defaults.string(forKey: pendingKey)
+        let wasPlaying = defaults.bool(forKey: playingKey)
         defaults.removeObject(forKey: pendingKey)
+        defaults.removeObject(forKey: playingKey)
+        guard (step?.isEmpty == false) || wasPlaying else { return }
+        let step = step?.isEmpty == false ? step! : "播放中"
         safeMode = true
         defaults.set(true, forKey: safeModeKey)
         RunLog.breadcrumb(.playback,
-            "守卫：上次点播在「\(step)」后进程结束，疑似闪退；本次安全模式（原调原速、停锁屏逐句歌词），成功播放后自动解除")
+            "守卫：上次在「\(step)」后进程结束，疑似闪退；本次安全模式（原调原速、停锁屏逐句歌词、停动态背景与频谱），成功播放后自动解除")
         Task { @MainActor in
             await LogUploader.shared.upload(reason: "闪退守卫", force: true)
         }
@@ -52,8 +61,11 @@ public enum PlaybackGuard {
         let hadPending = defaults.string(forKey: pendingKey) != nil
         if hadPending {
             defaults.removeObject(forKey: pendingKey)
-            defaults.synchronize()
         }
+        if !defaults.bool(forKey: playingKey) {
+            defaults.set(true, forKey: playingKey)
+        }
+        if hadPending { defaults.synchronize() }
         if safeMode {
             safeMode = false
             defaults.set(false, forKey: safeModeKey)
@@ -65,6 +77,7 @@ public enum PlaybackGuard {
     public static func clearPending() {
         let defaults = UserDefaults.standard
         defaults.removeObject(forKey: pendingKey)
+        defaults.removeObject(forKey: playingKey)
         defaults.synchronize()
     }
 }
