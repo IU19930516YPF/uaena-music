@@ -583,6 +583,12 @@ final class PlayerService: ObservableObject {
         // Restoring a paused session does not call startPlaying. Its lyrics
         // still need to load before the player is opened for the first time.
         Task { await loadCurrentLyricsIfNeeded() }
+        // Warm the custom-source scripts up off the first song's path, so
+        // the first tap does not pay their load time.
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            CustomSourceStore.shared.warmUp()
+        }
     }
 
     /// Set while the user drags the seek bar so the time observer doesn't fight the thumb.
@@ -1321,7 +1327,15 @@ final class PlayerService: ObservableObject {
         stall.awake += min(stall.lastTick.duration(to: now), .milliseconds(500))
         stall.lastTick = now
         playbackStall = stall
-        guard stall.began.duration(to: now) >= .seconds(90), stall.awake >= .seconds(8) else { return }
+        // A song that was sounding and then went silent (source died,
+        // network dropped) restarts from the same position on a fresh
+        // resolve after 12 awake seconds: long enough for ordinary
+        // rebuffering, short enough not to leave the listener hanging.
+        // A song still resolving/opening gets longer, past every source
+        // timeout, before the same restart.
+        let midSong = trackResolution == nil && progress > 1
+        let limit: Duration = midSong ? .seconds(12) : .seconds(35)
+        guard stall.began.duration(to: now) >= limit, stall.awake >= .seconds(8) else { return }
         playbackStall = nil
         let count = stallRecoveries?.trackID == track.id ? stallRecoveries!.count : 0
         let resumeAt = progress
@@ -2094,7 +2108,7 @@ final class PlayerService: ObservableObject {
         PlaybackDiagnostics.note("load \(track.id) \(asset.url.isFileURL ? "file" : (asset.url.host ?? "?")) "
             + "source=\(sourceID?.rawValue ?? "official") quality=\(servedQuality ?? "?") at=\(Int(initialPosition))")
         let loaded = await engine.load(asset.url, identifier: track.id, startAt: initialPosition,
-                                       autoplay: isPlaying, bufferDuration: extendedBuffer ? 16 : 8,
+                                       autoplay: isPlaying, bufferDuration: extendedBuffer ? 20 : 12,
                                        startTimeout: asset.url.isFileURL ? nil : StreamAttempts.noDataTimeout)
         PlaybackDiagnostics.note("load \(track.id) \(loaded ? "playing" : "failed") in \(String(format: "%.1f", Date().timeIntervalSince(loadStart)))s"
             + (engine.error.map { " error=\(PlaybackFailure.describe($0))" } ?? ""))
@@ -2578,7 +2592,7 @@ final class PlayerService: ObservableObject {
             source: PlaybackSource(
                 url: remote, format: remote.pathExtension.isEmpty ? nil : remote.pathExtension,
                 bufferDuration: !remote.isFileURL && [.lossless, .hires, .jyeffect, .sky, .jymaster].contains(quality)
-                    ? 16 : 8),
+                    ? 20 : 12),
             isLocal: remote.isFileURL,
             servedQuality: served,
             durationMS: external == nil ? data?.time : nil,

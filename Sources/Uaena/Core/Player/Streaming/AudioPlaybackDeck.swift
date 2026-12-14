@@ -122,7 +122,10 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         guard itemID == id, error == nil, !Task.isCancelled else { return false }
         let player = AudioPlayer(
             configuration: AudioPlayerConfiguration(
-                bufferSizeInSeconds: max(bufferDuration, 8),
+                // First sound stays fast (0.3s to start) while the ring
+                // buffer keeps at least 12s of headroom behind it, so a
+                // network hiccup mid-song does not turn into a stall.
+                bufferSizeInSeconds: max(bufferDuration, 12),
                 secondsRequiredToStartPlaying: 0.3, gracePeriodAfterSeekInSeconds: 0.1),
             outputFormat: format, httpDataSink: httpDataSink)
         self.player = player

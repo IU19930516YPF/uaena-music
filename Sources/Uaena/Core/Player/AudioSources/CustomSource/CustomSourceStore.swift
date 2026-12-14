@@ -79,6 +79,12 @@ final class CustomSourceStore: ObservableObject {
 
     private var measurements: [String: Task<Void, Never>] = [:]
     private var runtimes: [String: LXScriptRuntime] = [:]
+    /// A script that failed to load (e.g. never finishes initializing) is
+    /// not retried on every song: the failure is believed for a while, so
+    /// one broken script cannot add its whole init timeout to each play.
+    /// Reloading, re-enabling or updating the script clears it (`unload`).
+    private var loadFailures: [String: (error: Error, expiry: Date)] = [:]
+    static let loadFailureLifetime: TimeInterval = 10 * 60
     /// Finishes only once the runtime is registered, so every waiter can use it.
     private var loading: [String: (token: UUID, task: Task<LXScriptRuntime.Capabilities, Error>)] = [:]
     private let fileURL: URL
@@ -360,6 +366,28 @@ final class CustomSourceStore: ObservableObject {
         }
     }
 
+    /// Warms every enabled script up in the background after launch, a few
+    /// at a time, so the first song does not pay the scripts' load time
+    /// (and a script that never initializes fails here, once, instead of
+    /// in front of the listener). Skipped while the device is hot.
+    func warmUp() {
+        let thermal = ProcessInfo.processInfo.thermalState
+        guard thermal != .serious, thermal != .critical else { return }
+        let pending = enabledSources.filter { runtimes[$0.id] == nil && loading[$0.id] == nil }
+        guard !pending.isEmpty else { return }
+        Task(priority: .utility) { [weak self] in
+            for batchStart in stride(from: 0, to: pending.count, by: 4) {
+                guard let self else { return }
+                let batch = Array(pending[batchStart..<min(batchStart + 4, pending.count)])
+                await withTaskGroup(of: Void.self) { group in
+                    for source in batch {
+                        group.addTask { _ = try? await self.capabilities(of: source.id) }
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: - Latency
 
     var isMeasuringLatency: Bool { latencies.values.contains(.measuring) }
@@ -406,6 +434,10 @@ final class CustomSourceStore: ObservableObject {
         if let pending = loading[id] { return try await pending.task.value }
         guard let source = sources.first(where: { $0.id == id }) else { throw LXScriptRuntime.RuntimeError.notLoaded }
         if runtimes[id] != nil { return source.capabilities ?? [:] }
+        if let failure = loadFailures[id] {
+            if failure.expiry > Date() { throw failure.error }
+            loadFailures[id] = nil
+        }
 
         let runtime = LXScriptRuntime(name: source.name)
         runtime.onUpdateNotice = { [weak self] notice in
@@ -425,6 +457,7 @@ final class CustomSourceStore: ObservableObject {
             // A newer import, reload or removal replaced this load while it ran.
             guard loading[id]?.token == token else { throw LXScriptRuntime.RuntimeError.notLoaded }
             loading[id] = nil
+            loadFailures[id] = nil
             runtimes[id] = runtime
             statuses[id] = capabilities.isEmpty ? .failed(String(localized: "脚本没有声明可用的平台")) : .ready
             if capabilities.isEmpty {
@@ -446,6 +479,7 @@ final class CustomSourceStore: ObservableObject {
             runtime.close()
             if loading[id]?.token == token {
                 loading[id] = nil
+                loadFailures[id] = (error, Date().addingTimeInterval(Self.loadFailureLifetime))
                 statuses[id] = .failed(error.localizedDescription)
             }
             Self.log.error("load script=\(source.name, privacy: .public) error=\(error.localizedDescription, privacy: .public)")
@@ -457,6 +491,7 @@ final class CustomSourceStore: ObservableObject {
     private func unload(_ id: String) {
         measurements.removeValue(forKey: id)?.cancel()
         latencies[id] = nil
+        loadFailures[id] = nil
         loading[id]?.task.cancel()
         loading[id] = nil
         runtimes.removeValue(forKey: id)?.close()

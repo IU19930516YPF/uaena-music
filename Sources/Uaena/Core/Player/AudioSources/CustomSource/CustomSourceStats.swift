@@ -16,8 +16,8 @@ enum CustomSourcePriority: Int, Sendable {
     /// an answer before starting one more (nil: only after a failure).
     var staging: (initial: Int, hedge: TimeInterval?) {
         switch self {
-        case .user: return (2, 1)
-        case .prefetch: return (1, 2)
+        case .user: return (16, 0.35)
+        case .prefetch: return (4, 0.8)
         case .background: return (1, nil)
         }
     }

@@ -62,15 +62,30 @@ actor AudioSourceMatchCache {
     }
 
     private var entries: [Key: (expiry: Date, song: ProviderSong?)] = [:]
+    /// Searches already running, shared by every entry asking at once: a
+    /// race fires dozens of entries per platform, and each used to search
+    /// the same platform for the same song separately.
+    private var running: [Key: Task<ProviderSong?, Error>] = [:]
 
     func song(_ source: AudioSourceID, _ query: AudioSourceQuery,
               search: @Sendable () async throws -> [ProviderSong]) async throws -> ProviderSong? {
         let key = Key(source: source, query: query)
         let now = Date()
         if let entry = entries[key], entry.expiry > now { return entry.song }
-        let song = AudioSourceTrackMatcher.best(query, in: candidates(try await search()))
-        if entries.count > 300 { entries = entries.filter { $0.value.expiry > now } }
-        entries[key] = (now.addingTimeInterval(Self.lifetime), song)
-        return song
+        if let task = running[key] { return try await task.value }
+        let task = Task<ProviderSong?, Error> {
+            AudioSourceTrackMatcher.best(query, in: candidates(try await search()))
+        }
+        running[key] = task
+        do {
+            let song = try await task.value
+            running[key] = nil
+            if entries.count > 300 { entries = entries.filter { $0.value.expiry > now } }
+            entries[key] = (Date().addingTimeInterval(Self.lifetime), song)
+            return song
+        } catch {
+            running[key] = nil
+            throw error
+        }
     }
 }

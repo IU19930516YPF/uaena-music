@@ -237,7 +237,14 @@ enum PlaybackSourceResolver {
         } else {
             chosen = "none"
         }
+        // Speed never buys a lower tier: a stream below the wanted tier is
+        // only the fallback after every source at the tier failed, and the
+        // log says so for the daily inspection to check.
+        let servedTier = resolution.external?.quality
+            ?? (resolution.data?.resolvedAudioQuality?.rawValue ?? resolution.data?.level).flatMap(AudioQuality.init(rawValue:))
+        let belowWanted = resolution.url != nil && !goal.meetsTier(servedTier)
         PlaybackDiagnostics.note("resolve end \(track.id) -> \(chosen) in \(String(format: "%.1f", Date().timeIntervalSince(start)))s "
+            + "wanted=\(wanted.rawValue)\(belowWanted ? " belowWanted-fallback" : "") "
             + "attempted=\(resolution.attemptedSources.map(\.rawValue).sorted()) failures=\(resolution.failure.lines)")
         return resolution
     }
@@ -349,9 +356,23 @@ enum PlaybackSourceResolver {
                 return answer
             }
         }
+        // When a recent full resolution already found nothing at the wanted
+        // tier for this song, waiting the whole catch-up for the custom
+        // sources to beat the platforms is dead time: they had their chance
+        // lately. A short grace still lets a fast answer win. When the best
+        // known does reach the tier, the full catch-up stands (quality first).
+        var catchUpSeconds = catchUp
+        if purpose == .playback, let floor = await BestOfferMemory.shared.floor(trackID: track.id, goal: goal) {
+            let needed = goal.strict ? DownloadSourceSearch.rank(wanted)
+                : min(DownloadSourceSearch.rank(wanted), DownloadSourceSearch.rank(.hires))
+            if floor < needed {
+                catchUpSeconds = 0.6
+                PlaybackDiagnostics.note("  known best rank=\(floor) below wanted, catchUp shortened")
+            }
+        }
         let (winner, answers) = await QualityRace.run(
             timed, goal: goal, deadline: deadline,
-            catchUp: platformCount > 0 ? (platformCount, catchUp) : nil, isSlow: { $0.isSlow })
+            catchUp: platformCount > 0 ? (platformCount, catchUpSeconds) : nil, isSlow: { $0.isSlow })
         PlaybackDiagnostics.note("  race winner=\(winner.map { names[$0] } ?? "none") unanswered=\(answers.indices.filter { answers[$0] == nil }.map { names[$0] })")
 
         // The race may end before the platform answers; then it was not asked.

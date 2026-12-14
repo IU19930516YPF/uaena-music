@@ -166,10 +166,19 @@ struct CustomAudioSource: AudioSource {
         let entries = await Self.entries(query, quality: goal.wanted, spatial: goal.spatial, store: store)
         guard !entries.isEmpty else { return nil }
         let states = entries.map(EntryState.init)
-        await Self.prepare(states, goal: goal, store: store)
+        // A listener is waiting: scripts still loading after a short grace
+        // sit this song out (they keep loading for the next one) instead of
+        // holding the race for a slow or stuck initialization. Prefetch and
+        // background work can wait for every script.
+        let grace: TimeInterval? = CustomSourcePriority.current == .user ? 1.5 : nil
+        await Self.prepare(states, goal: goal, store: store, grace: grace)
         try Task.checkCancellation()
         let priority = CustomSourcePriority.current
-        let staging = priority == .user ? (initial: Int.max, hedge: TimeInterval?.none) : priority.staging
+        // Entries are ranked (last winner, known address, success rate) and
+        // rounds are tier-first, so starting the best-ranked batch at once
+        // and hedging more in keeps the highest tier fastest without firing
+        // a hundred searches and probes at once (heat, contention).
+        let staging = priority == .user ? (initial: 16, hedge: TimeInterval?.some(0.35)) : priority.staging
         let deadline = QualityRace.Deadline(after: goal.spatial ? min(window, QualityRace.spatialWindow) : window,
                                             within: outer)
         let rounds = Set(states.filter { !$0.done }.flatMap { $0.tokens.map(Self.round(of:)) }).sorted(by: >)
@@ -219,19 +228,45 @@ struct CustomAudioSource: AudioSource {
 
     /// Loads every script once (in parallel) and works out the tiers each
     /// entry asks; a script that fails to load, or a platform it does not
-    /// serve, answers no round.
-    private static func prepare(_ states: [EntryState], goal: QualityRace.Goal, store: CustomSourceStore) async {
+    /// serve, answers no round. With `grace`, scripts still loading when it
+    /// passes sit this resolve out; their load continues in the store.
+    private static func prepare(_ states: [EntryState], goal: QualityRace.Goal, store: CustomSourceStore,
+                                grace: TimeInterval? = nil) async {
         let scripts = Array(Set(states.map(\.entry.scriptID)))
-        let loaded: [String: Result<(LXScriptRuntime, LXScriptRuntime.Capabilities), Error>] = await withTaskGroup(
-            of: (String, Result<(LXScriptRuntime, LXScriptRuntime.Capabilities), Error>).self) { group in
+        typealias Loaded = Result<(LXScriptRuntime, LXScriptRuntime.Capabilities), Error>
+        let loaded: [String: Loaded] = await withTaskGroup(of: (String, Loaded?).self) { group in
             for id in scripts {
                 group.addTask {
-                    do { return (id, .success(try await store.runtime(for: id))) } catch { return (id, .failure(error)) }
+                    do {
+                        // The timeout gate returns at the deadline even
+                        // while the load itself runs on in the store.
+                        let loaded = if let grace {
+                            try await AudioSourceResolver.withTimeout(grace) { try await store.runtime(for: id) }
+                        } else {
+                            try await store.runtime(for: id)
+                        }
+                        return (id, .success(loaded))
+                    } catch { return (id, .failure(error)) }
                 }
             }
-            var loaded: [String: Result<(LXScriptRuntime, LXScriptRuntime.Capabilities), Error>] = [:]
-            for await (id, result) in group { loaded[id] = result }
+            if let grace {
+                group.addTask {
+                    try? await Task.sleep(nanoseconds: UInt64(grace * 1_000_000_000))
+                    return ("", nil)
+                }
+            }
+            var loaded: [String: Loaded] = [:]
+            for await (id, result) in group {
+                guard let result else { break }
+                loaded[id] = result
+                if loaded.count == scripts.count { break }
+            }
+            group.cancelAll()
             return loaded
+        }
+        let stillLoading = scripts.filter { loaded[$0] == nil }
+        if !stillLoading.isEmpty {
+            PlaybackDiagnostics.note("  prepare grace passed, \(stillLoading.count) script(s) still loading sit out")
         }
         for state in states {
             switch loaded[state.entry.scriptID] {
