@@ -14,8 +14,8 @@ permissions:
 
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-  VERSION: "0.6.26" # 同版本同构建绝不提示更新+更新说明改用户话
-  BUILD_NUMBER: "128"
+  VERSION: "0.6.27" # 同版本同构建绝不提示更新+更新说明改用户话
+  BUILD_NUMBER: "129"
 
 jobs:
   ios-ipa:
