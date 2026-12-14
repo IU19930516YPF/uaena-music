@@ -2107,12 +2107,7 @@ extension View {
             matchedTransitionSource(
                 id: NowPlayingTransitionID.surface,
                 in: namespace
-            ) { config in
-                // 缩小落点锚在迷你条（底部居中），卡片不再偏位，
-                // 与底层页面同为一体（机主 2026-12-14 反馈别扭）。
-                config.anchor = .bottom
-                config.background = .clear
-            }
+            )
         } else {
             // Pre-18 the cover zooms out of the mini player by hand (see
             // CoverZoomMotion), so it needs the mini player's frame.
