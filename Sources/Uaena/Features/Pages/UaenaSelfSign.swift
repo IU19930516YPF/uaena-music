@@ -25,8 +25,10 @@ enum UaenaCertStore {
     static var p12: URL { dir.appendingPathComponent("cert.p12") }
     static var provision: URL { dir.appendingPathComponent("cert.mobileprovision") }
     static var isImported: Bool {
-        FileManager.default.fileExists(atPath: p12.path)
-            && FileManager.default.fileExists(atPath: provision.path)
+        func nonEmpty(_ url: URL) -> Bool {
+            ((try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)??.int64Value ?? 0) > 0
+        }
+        return nonEmpty(p12) && nonEmpty(provision)
     }
     static func save(p12Data: Data, provisionData: Data, password: String) throws {
         try p12Data.write(to: p12, options: .completeFileProtection)

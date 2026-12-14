@@ -29,6 +29,8 @@ final class IOSUpdater: NSObject, ObservableObject {
 
     @Published var phase: Phase = .idle
     @Published var showSheet = false
+    /// 本机证书导入状态（每台设备独立存储，iPhone 导入不等于 iPad 已导入）。
+    @Published var certImported = UaenaCertStore.isImported
     /// Last release found, kept so a failed download can retry in place.
     private(set) var lastRelease: ReleaseChecker.Release?
     private var lastCheckAt: Date?
@@ -64,6 +66,7 @@ final class IOSUpdater: NSObject, ObservableObject {
         // Keep a network update sheet from stealing input during transition UI tests.
         if !interactive && ProcessInfo.processInfo.environment["UAENA_PLAYER_TRANSITION_DIAGNOSTICS"] == "1" { return }
         lastCheckAt = Date()
+        certImported = UaenaCertStore.isImported
         phase = .checking
         if interactive { showSheet = true }
         Task {
@@ -120,14 +123,12 @@ final class IOSUpdater: NSObject, ObservableObject {
             }
             return
         }
-        let encoded = ipaURL.absoluteString
-            .addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ipaURL.absoluteString
-        guard let url = URL(string: "uaenasign://install?url=\(encoded)") else { download(release); return }
-        UIApplication.shared.open(url) { [weak self] success in
-            Task { @MainActor in
-                if success { self?.phase = .handedOff } else { self?.download(release) }
-            }
-        }
+        // 未导入证书：不跳别的软件，留在更新弹窗内直接导入
+        // （证书按设备独立存储，每台设备各导入一次）。
+        certImported = false
+        RunLog.info(.update, "本机未导入自更新证书，留在弹窗内导入，不跳其他软件")
+        phase = .available(release)
+        showSheet = true
     }
 
     private var installWatchdog: Task<Void, Never>?
@@ -353,10 +354,25 @@ struct IOSUpdaterSheet: View {
                     }
                     .frame(maxHeight: 180)
                 }
-                Text("这是强制更新，更新后才能继续使用。点「立即更新」会自动交给 Uaena签名下载、签名，最后点一下系统安装确认即可，像 App Store 一样")
-                    .font(Theme.Typography.caption).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                primaryButton("立即更新") { updater.installViaUaenaSign(release) }
+                if updater.certImported {
+                    Text("证书已导入。点「立即更新」在本软件内自动下载、签名，最后点一下系统安装确认即可，不用跳别的软件，像 App Store 一样")
+                        .font(Theme.Typography.caption).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    primaryButton("立即更新") { updater.installViaUaenaSign(release) }
+                } else {
+                    Text("这台设备还没导入证书（证书按设备独立存储，iPhone 和 iPad 各导入一次）。在下面导入后点「立即更新」，全程在本软件内完成，不跳别的软件")
+                        .font(Theme.Typography.caption).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    Form { UaenaCertImportSection() }
+                        .frame(height: 280)
+                        .onChange(of: UaenaCertStore.isImported) { _ in
+                            updater.certImported = UaenaCertStore.isImported
+                        }
+                    primaryButton("导入后立即更新") {
+                        updater.certImported = UaenaCertStore.isImported
+                        if updater.certImported { updater.installViaUaenaSign(release) }
+                    }
+                }
                 Button("下载 IPA") { updater.download(release) }
                     .buttonStyle(.plain)
                     .font(Theme.Typography.body.weight(.medium))
@@ -384,7 +400,7 @@ struct IOSUpdaterSheet: View {
             case .handedOff:
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 44)).foregroundStyle(.green)
-                Text("已交给 Uaena签名").font(Theme.Typography.cardTitle)
+                Text("已自动签名").font(Theme.Typography.cardTitle)
                 Text("已自动签名，Safari 安装页会弹出系统安装确认，点一下安装即可；25 秒没弹出会提示重试").font(Theme.Typography.caption).foregroundStyle(.secondary)
                 doneButton
 
