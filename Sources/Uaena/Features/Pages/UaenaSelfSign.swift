@@ -144,7 +144,7 @@ final class UaenaSelfSigner {
 }
 
 /// 设置页证书导入：p12 + 描述文件 + 密码，只存手机本地。
-struct UaenaCertImportSection: View {
+struct UaenaCertImportSection: SwiftUI.View {
     @State private var p12Data: Data?
     @State private var provisionData: Data?
     @State private var password = ""
@@ -154,7 +154,7 @@ struct UaenaCertImportSection: View {
 
     enum PickKind: Identifiable { case p12, provision; var id: Int { hashValue } }
 
-    var body: some View {
+    var body: some SwiftUI.View {
         Section {
             if imported {
                 Label("证书已导入，更新将自动签名安装", systemImage: "checkmark.seal.fill")
