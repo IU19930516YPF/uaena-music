@@ -78,4 +78,4 @@ workflows:
           (cd "$CM_BUILD_DIR/payload" && zip -qry "$CM_BUILD_DIR/dist/Uaena-iOS-$VERSION.ipa" Payload)
           ls -la dist/
     artifacts:
-      - dist/Uaena-iOS-0.6.13.ipa
+      - dist/*.ipa
