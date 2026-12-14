@@ -210,7 +210,7 @@ enum AlternativeLyricsAPI {
         }
         try Task.checkCancellation()
         let (candidates, failedProviders) = results
-        if let selection = LyricsMatching.best(results, for: track) { return selection }
+        if let selection = LyricsMatching.best(candidates, for: track) { return selection }
         // 严格匹配全灭时宽松兜底：歌名对得上、歌词本身合格就用，
         // DJ 版/翻唱版时长与歌手写法不同不该直接判无歌词（机主 2026-12-14
         // 《青衣（可楼 DJ 版）》歌词加载失败）。
