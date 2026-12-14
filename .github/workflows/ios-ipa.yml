@@ -62,11 +62,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Braces around $VERSION/$BUILD_NUMBER are load-bearing: on the
+          # macOS runner's bash, "$VERSION（" swallows the full-width
+          # parenthesis bytes into the variable name, so the version and
+          # build number vanished and the notes shipped as
+          # "Uaena Music ��构建 ��" (v0.6.10/13/14/15). The python pass
+          # also strips replacement chars and circled/symbol glyphs
+          # from the ledger excerpt so the in-app popup stays clean.
           {
-            echo "Uaena Music $VERSION（构建 $BUILD_NUMBER）"
+            echo "Uaena Music ${VERSION}（构建 ${BUILD_NUMBER}）"
             echo
-            awk -v v="## $VERSION" '$0 ~ "^" v {found=1; next} found && /^## / {exit} found' docs/UAENA-LEDGER.md
-          } > "$RUNNER_TEMP/release-notes.md"
+            awk -v v="## ${VERSION}" '$0 ~ "^" v {found=1; next} found && /^## / {exit} found' docs/UAENA-LEDGER.md
+          } | python3 -c '
+          import sys
+          text = sys.stdin.buffer.read().decode("utf-8", errors="replace")
+          for circled, plain in zip("①②③④⑤⑥⑦⑧⑨⑩", "1234567890"):
+              text = text.replace(circled, plain + ".")
+          text = text.replace("≤", "不超过").replace("≥", "不低于")
+          text = text.replace("→", "到").replace("\ufffd", "")
+          sys.stdout.buffer.write(text.encode("utf-8"))
+          ' > "$RUNNER_TEMP/release-notes.md"
+          cat "$RUNNER_TEMP/release-notes.md"
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             gh release upload "v$VERSION" "dist/Uaena-iOS-$VERSION.ipa" --clobber
             gh release edit "v$VERSION" --title "Uaena Music $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
