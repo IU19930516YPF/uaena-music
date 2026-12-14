@@ -63,6 +63,11 @@ struct UaenaSplashOverlay: ViewModifier {
             try? await Task.sleep(for: .seconds(5))
             if showing { showing = false }
         }
+        .onReceive(NotificationCenter.default.publisher(
+            for: UIApplication.didBecomeActiveNotification)) { _ in
+            // 回前台绝不许开屏层还盖着（黑屏元凶之一）：直接撤掉。
+            if showing { showing = false }
+        }
         .overlay {
             if showing {
                 UaenaSplashView { withAnimation(.easeOut(duration: 0.35)) { showing = false } }
