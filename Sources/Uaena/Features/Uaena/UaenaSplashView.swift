@@ -56,7 +56,14 @@ enum UaenaSplashStore {
 struct UaenaSplashOverlay: ViewModifier {
     @State private var showing = UaenaSplashStore.enabled
     func body(content: Content) -> some View {
-        content.overlay {
+        content
+        .task {
+            // 冷启动防白屏兜底：开屏最多 5 秒强制消失，
+            // 动画/定时器任何异常都不能把首页一直盖住（iPad 白屏）。
+            try? await Task.sleep(for: .seconds(5))
+            if showing { showing = false }
+        }
+        .overlay {
             if showing {
                 UaenaSplashView { withAnimation(.easeOut(duration: 0.35)) { showing = false } }
                     .transition(.opacity)
