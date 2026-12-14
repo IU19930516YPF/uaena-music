@@ -1,4 +1,5 @@
 #if os(iOS)
+import SafariServices
 import SwiftUI
 import UIKit
 
@@ -103,7 +104,10 @@ final class IOSUpdater: NSObject, ObservableObject {
                 do {
                     let localURL = try await downloadIPA(from: ipaURL)
                     phase = .handedOff
-                    try await UaenaSelfSigner.shared.signAndInstall(ipaURL: localURL, version: release.version)
+                    let installPage = try await UaenaSelfSigner.shared.signAndInstall(
+                        ipaURL: localURL, version: release.version)
+                    presentInstallPage(installPage)
+                    armInstallWatchdog(release: release)
                 } catch {
                     phase = .failed("自动签名安装失败：\(error.localizedDescription)，可改用「下载 IPA」")
                 }
@@ -116,6 +120,37 @@ final class IOSUpdater: NSObject, ObservableObject {
         UIApplication.shared.open(url) { [weak self] success in
             Task { @MainActor in
                 if success { self?.phase = .handedOff } else { self?.download(release) }
+            }
+        }
+    }
+
+    private var installWatchdog: Task<Void, Never>?
+
+    /// 半本地安装页用 Safari 打开（页内跳转 itms-services 弹系统确认）。
+    private func presentInstallPage(_ url: URL) {
+        guard let scene = UIApplication.shared.connectedScenes
+            .first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene,
+              let root = scene.keyWindow?.rootViewController else {
+            UIApplication.shared.open(url)
+            return
+        }
+        var presenter = root
+        while let next = presenter.presentedViewController { presenter = next }
+        presenter.present(SFSafariViewController(url: url), animated: true)
+    }
+
+    /// 看门狗：25 秒内系统没取走安装清单 = 安装确认没弹出，
+    /// 给中文原因与重试/换方式，绝不无限卡在“准备”。
+    private func armInstallWatchdog(release: ReleaseChecker.Release) {
+        installWatchdog?.cancel()
+        installWatchdog = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(25))
+            guard !Task.isCancelled, let self else { return }
+            if !UaenaSelfSigner.shared.manifestFetched {
+                phase = .failed("系统安装确认长时间没有弹出，可能是本地安装服务没被系统取到。"
+                    + "请确认 Wi-Fi 已连接后点「重试更新」；仍不行可改用下方「下载 IPA」"
+                    + "交给 Uaena签名或全能签安装。")
+                showSheet = true
             }
         }
     }
@@ -148,7 +183,11 @@ final class IOSUpdater: NSObject, ObservableObject {
     // MARK: - Download (non-TrollStore fallback)
 
     private func downloadIPA(from url: URL) async throws -> URL {
-        let session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 30
+        config.timeoutIntervalForResource = 600
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        let session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
         return try await withCheckedThrowingContinuation { continuation in
             progressContinuation = continuation
             let task = session.downloadTask(with: url)
@@ -289,7 +328,7 @@ struct IOSUpdaterSheet: View {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 44)).foregroundStyle(.green)
                 Text("已交给 Uaena签名").font(Theme.Typography.cardTitle)
-                Text("它会自动下载、签名，弹出系统安装确认时点一下安装即可").font(Theme.Typography.caption).foregroundStyle(.secondary)
+                Text("已自动签名，Safari 安装页会弹出系统安装确认，点一下安装即可；25 秒没弹出会提示重试").font(Theme.Typography.caption).foregroundStyle(.secondary)
                 doneButton
 
             case .failed(let message):
@@ -303,6 +342,10 @@ struct IOSUpdaterSheet: View {
                     .multilineTextAlignment(.center)
                 if let release = updater.lastRelease {
                     primaryButton("重试更新") { updater.installViaUaenaSign(release) }
+                    Button("换方式：下载 IPA") { updater.download(release) }
+                        .buttonStyle(.plain)
+                        .font(Theme.Typography.body.weight(.medium))
+                        .foregroundStyle(Theme.accent)
                 } else {
                     primaryButton("重新检查") { updater.check(interactive: true) }
                 }

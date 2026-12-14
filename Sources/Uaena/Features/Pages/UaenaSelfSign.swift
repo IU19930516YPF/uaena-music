@@ -1,5 +1,8 @@
 // Uaena 内置自签名（机主个人使用）：证书只导入一次存手机本地（密码钥匙串），
-// 点「立即更新」后自动下载、自动签名、本地 HTTPS 服务器 + itms-services 弹系统安装确认。
+// 点「立即更新」后自动下载、自动签名、半本地 HTTP 服务器 + itms-services 弹系统安装确认。
+// 全本地通配符 HTTPS 证书服务已停运、证书被吊销过期（2026-12-14 查明），
+// 改 Feather/KSign 官方半本地路线：本机局域网地址 HTTP 托管清单与包，
+// Safari 打开安装页跳转 itms-services，不再依赖任何外部证书。
 // 签名核心 Zsign、本地服务器做法源自开源 Feather（GPL-3.0）同类机制。
 #if os(iOS)
 import Foundation
@@ -7,7 +10,6 @@ import Security
 import SwiftUI
 import UniformTypeIdentifiers
 import Vapor
-import NIOSSL
 import Zip
 import Zsign
 
@@ -176,22 +178,27 @@ final class UaenaSelfSigner {
     static let shared = UaenaSelfSigner()
     private var server: Application?
     private let port = Int.random(in: 4000...8000)
+    /// 系统是否已取走安装清单（看门狗据此判断安装确认有没有弹出）。
+    private(set) var manifestFetched = false
+    private(set) var payloadFetched = false
 
     /// 下载好的 IPA → 解包 → 证书签名 → 打包 → 本地服务器 → 系统安装确认。
     /// 解包/签名/打包是 23MB 级同步重活，绝不能在主线程跑：主线程
     /// 本就长期高负载（日志主线程 97%、温度严重），同步堵住数秒会
     /// 被系统看门狗回收表现为闪退（机主 2026-12-14 18:43 反馈）。
     /// 重活全挪后台线程，主线程只起服务器与弹安装确认。
-    func signAndInstall(ipaURL: URL, version: String) async throws {
+    /// 返回半本地安装页地址，调用方用 Safari 打开并起看门狗。
+    func signAndInstall(ipaURL: URL, version: String) async throws -> URL {
         let signedIPA = try await Task.detached(priority: .userInitiated) {
             try await Self.prepareSignedIPA(ipaURL: ipaURL, version: version)
         }.value
-        try startServer(ipa: signedIPA, version: version)
-        let host = commonName() ?? "127.0.0.1"
-        let manifest = "https://\(host):\(port)/manifest.plist"
-        guard let url = URL(string: "itms-services://?action=download-manifest&url=\(manifest)")
-        else { throw NSError(domain: "UaenaSelfSign", code: 3) }
-        await UIApplication.shared.open(url)
+        manifestFetched = false
+        payloadFetched = false
+        let host = try startServer(ipa: signedIPA, version: version)
+        guard let url = URL(string: "http://\(host):\(port)/install")
+        else { throw NSError(domain: "UaenaSelfSign", code: 3,
+                             userInfo: [NSLocalizedDescriptionKey: "安装页地址生成失败"]) }
+        return url
     }
 
     private nonisolated static func prepareSignedIPA(ipaURL: URL, version: String) async throws -> URL {
@@ -228,44 +235,74 @@ final class UaenaSelfSigner {
         return signedIPA
     }
 
-    private func commonName() -> String? {
-        guard let u = Bundle.main.url(forResource: "commonName", withExtension: "txt") else { return nil }
-        return try? String(contentsOf: u, encoding: .utf8)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private func startServer(ipa: URL, version: String) throws {
+    /// 半本地服务器：纯 HTTP 绑 0.0.0.0，清单与包地址用本机局域网 IP
+    /// （无局域网时退 127.0.0.1）。返回对外主机名。
+    private func startServer(ipa: URL, version: String) throws -> String {
         server?.shutdown()
         var env = try Environment.detect()
         try LoggingSystem.bootstrap(from: &env)
         let app = Application(env)
         app.threadPool = .init(numberOfThreads: 1)
-        if let crt = Bundle.main.url(forResource: "server", withExtension: "crt"),
-           let pem = Bundle.main.url(forResource: "server", withExtension: "pem") {
-            app.http.server.configuration.tlsConfiguration = try TLSConfiguration.makeServerConfiguration(
-                certificateChain: NIOSSLCertificate.fromPEMFile(crt.path).map { .certificate($0) },
-                privateKey: .privateKey(try NIOSSLPrivateKey(file: pem.path, format: .pem)))
-        }
-        app.http.server.configuration.hostname = commonName() ?? "127.0.0.1"
+        let host = Self.localAddress() ?? "127.0.0.1"
+        app.http.server.configuration.hostname = host
         app.http.server.configuration.address = .hostname("0.0.0.0", port: port)
         app.http.server.configuration.port = port
-        let host = commonName() ?? "127.0.0.1"
         let manifest: [String: Any] = ["items": [[
             "assets": [["kind": "software-package",
-                        "url": "https://\(host):\(port)/app.ipa"]],
+                        "url": "http://\(host):\(port)/app.ipa"]],
             "metadata": ["bundle-identifier": "app.uaena.music",
                          "bundle-version": version,
                          "kind": "software", "title": "Uaena Music"],
         ]]]
         let manifestData = (try? PropertyListSerialization.data(
             fromPropertyList: manifest, format: .xml, options: .zero)) ?? Data()
-        app.get("manifest.plist") { _ in
-            Response(status: .ok, headers: ["Content-Type": "text/xml"],
-                     body: .init(data: manifestData))
+        let itms = "itms-services://?action=download-manifest&url=http://\(host):\(port)/manifest.plist"
+        app.get("install") { _ in
+            Response(status: .ok, headers: ["Content-Type": "text/html; charset=utf-8"],
+                     body: .init(string: "<html><head><meta charset=\"utf-8\"></head>"
+                        + "<body style=\"background:#111;color:#fff;text-align:center;padding-top:40vh;font-family:-apple-system\">"
+                        + "<p>正在弹出系统安装确认…</p>"
+                        + "<p><a style=\"color:#ff5a5a;font-size:20px\" href=\"\(itms)\">没有弹出？点这里安装</a></p>"
+                        + "<script>window.location=\"\(itms)\"</script></body></html>"))
         }
-        app.get("app.ipa") { req in req.fileio.streamFile(at: ipa.path) }
+        app.get("manifest.plist") { _ in
+            Task { @MainActor in UaenaSelfSigner.shared.manifestFetched = true }
+            return Response(status: .ok, headers: ["Content-Type": "text/xml"],
+                            body: .init(data: manifestData))
+        }
+        app.get("app.ipa") { req in
+            Task { @MainActor in UaenaSelfSigner.shared.payloadFetched = true }
+            return req.fileio.streamFile(at: ipa.path)
+        }
         try app.server.start()
         server = app
+        return host
+    }
+
+    /// 本机局域网 IPv4（Wi-Fi en0 优先，其次蜂窝 pdp_ip0）。
+    private nonisolated static func localAddress() -> String? {
+        var ifaddr: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&ifaddr) == 0, let first = ifaddr else { return nil }
+        defer { freeifaddrs(ifaddr) }
+        var fallback: String?
+        var ptr: UnsafeMutablePointer<ifaddrs>? = first
+        while let current = ptr {
+            let interface = current.pointee
+            if interface.ifa_addr.pointee.sa_family == UInt8(AF_INET) {
+                let name = String(cString: interface.ifa_name)
+                var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+                if getnameinfo(interface.ifa_addr,
+                               socklen_t(interface.ifa_addr.pointee.sa_len),
+                               &hostname, socklen_t(hostname.count),
+                               nil, 0, NI_NUMERICHOST) == 0 {
+                    let address = String(cString: hostname)
+                    if name == "en0" { return address }
+                    if name == "pdp_ip0" { fallback = address }
+                }
+            }
+            ptr = interface.ifa_next
+        }
+        return fallback
     }
 }
 
