@@ -55,10 +55,26 @@ public final class ThermalGovernor: ObservableObject {
         return table[min(level, 3)]
     }
 
+    /// 主线程占用自检触发的临时降载截止时间（PerformanceMonitor 写入）。
+    private var loadShedUntil: Date = .distantPast
+
+    /// 主线程持续满载时临时按严重档降载 60 秒：流动背景 6fps、
+    /// 逐字歌词 15fps、频谱隔六跳、歌词时钟 150ms。播放不受影响。
+    func shedLoad(reason: String) {
+        let until = Date().addingTimeInterval(60)
+        guard until.timeIntervalSince(loadShedUntil) > 30 else { return }
+        loadShedUntil = until
+        objectWillChange.send()
+        applySpectrumGate()
+        RunLog.warning(.performance, "主线程满载自检降载 60 秒：\(reason)")
+    }
+
     /// 0 正常 / 1 偏热 / 2 严重 / 3 临界；低电量模式至少按 1 处理。
     /// 远程关控温时恒为 0。
     var level: Int {
-        remoteEnabled ? max(thermalState.rawValue, lowPowerMode ? 1 : 0) : 0
+        guard remoteEnabled else { return 0 }
+        let shed = Date() < loadShedUntil ? 2 : 0
+        return max(thermalState.rawValue, lowPowerMode ? 1 : 0, shed)
     }
 
     /// 流动背景目标帧率；临界时 0 = 暂停动画只留静态帧。

@@ -27,6 +27,29 @@ public final class PerformanceMonitor {
     private static let summaryInterval: TimeInterval = 300
 
     private var timer: Timer?
+    private var mainWatchdog: Timer?
+    private var lastMainCheck: (time: TimeInterval, cpu: Double)?
+    private var busyStreak = 0
+
+    private func checkMainThreadLoad() {
+        guard foreground else { busyStreak = 0; lastMainCheck = nil; return }
+        let now = ProcessInfo.processInfo.systemUptime
+        let main = Self.threadTimes(mainThreadID: mainThreadID)
+            .first { $0.name == "主线程" }?.seconds ?? 0
+        defer { lastMainCheck = (now, main) }
+        guard let last = lastMainCheck, now - last.time > 2 else { return }
+        let share = (main - last.cpu) / (now - last.time)
+        if share > 0.85 {
+            busyStreak += 1
+            if busyStreak >= 2 {
+                ThermalGovernor.shared.shedLoad(
+                    reason: String(format: "主线程近 %.0f 秒占用 %.0f%%", now - last.time, share * 100))
+                busyStreak = 0
+            }
+        } else {
+            busyStreak = 0
+        }
+    }
     private var started = false
     private var mainThreadID: UInt64 = 0
     private var previous: Reading?
@@ -64,6 +87,14 @@ public final class PerformanceMonitor {
         let timer = Timer(timeInterval: Self.sampleInterval, repeats: true) { _ in
             MainActor.assumeIsolated { PerformanceMonitor.shared.tick() }
         }
+        // 主线程占用自检：每 5 秒量一次主线程 CPU 增量，持续 >85%
+        // 就触发降载（不等温度升到严重，闪退前先卸掉动画/频谱负载）。
+        let watchdog = Timer(timeInterval: 5, repeats: true) { _ in
+            MainActor.assumeIsolated { PerformanceMonitor.shared.checkMainThreadLoad() }
+        }
+        watchdog.tolerance = 1
+        RunLoop.main.add(watchdog, forMode: .common)
+        mainWatchdog = watchdog
         // 允许系统把采样与其他唤醒合并，记录器自己不增加额外唤醒。
         timer.tolerance = 5
         RunLoop.main.add(timer, forMode: .common)

@@ -108,7 +108,12 @@ final class LyricsCursor: ObservableObject {
             while !Task.isCancelled {
                 guard let remaining = self?.nextTransitionDelay() else { return }
                 guard remaining > 0 else {
-                    await Task.yield()
+                    // 下一转场时刻已过但位置还没推进（引擎时钟停滞/歌词
+                    // 时间轴异常）时绝不能 yield 自旋——那会在主线程
+                    // 忙等吃满一核（日志主线程 97-99% 的嫌疑之一）。
+                    // 睡 50ms 再看，歌词推进不受影响。
+                    do { try await Task.sleep(for: .milliseconds(50)) }
+                    catch { return }
                     continue
                 }
                 do { try await Task.sleep(for: .seconds(remaining)) }
