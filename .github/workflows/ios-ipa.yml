@@ -31,6 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-15, macos-26, macos-15-intel, macos-26-intel]
+        family: [1, 2] # 1=iPhone版 2=iPad版（机主定双版本）
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -56,6 +57,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/ios-dd" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            TARGETED_DEVICE_FAMILY="${{ matrix.family }}" \
             build > "$RUNNER_TEMP/xcodebuild.log" 2>&1
           CODE=$?
           tail -30 "$RUNNER_TEMP/xcodebuild.log"
@@ -67,7 +69,8 @@ jobs:
           APP="$RUNNER_TEMP/ios-dd/Build/Products/Release-iphoneos/UaenaIOS.app"
           mkdir -p "$RUNNER_TEMP/payload/Payload" dist
           cp -R "$APP" "$RUNNER_TEMP/payload/Payload/"
-          (cd "$RUNNER_TEMP/payload" && zip -qry "$GITHUB_WORKSPACE/dist/Uaena-iOS-$VERSION.ipa" Payload)
+          SUFFIX=$([ "${{ matrix.family }}" = "2" ] && echo iPad || echo iPhone)
+          (cd "$RUNNER_TEMP/payload" && zip -qry "$GITHUB_WORKSPACE/dist/UaenaMusic-$VERSION-$SUFFIX.ipa" Payload)
           ls -la dist/
 
       - name: Publish release for in-app update
@@ -96,16 +99,16 @@ jobs:
           ' > "$RUNNER_TEMP/release-notes.md"
           cat "$RUNNER_TEMP/release-notes.md"
           if gh release view "v$VERSION" >/dev/null 2>&1; then
-            gh release upload "v$VERSION" "dist/Uaena-iOS-$VERSION.ipa" --clobber
+            gh release upload "v$VERSION" dist/UaenaMusic-$VERSION-*.ipa --clobber
             gh release edit "v$VERSION" --title "Uaena Music $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
           else
-            gh release create "v$VERSION" "dist/Uaena-iOS-$VERSION.ipa" \
+            gh release create "v$VERSION" dist/UaenaMusic-$VERSION-*.ipa \
               --title "Uaena Music $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
           fi
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Uaena-iOS-unsigned
-          path: dist/Uaena-iOS-${{ env.VERSION }}.ipa
+          name: UaenaMusic-${{ matrix.family }}-unsigned
+          path: dist/UaenaMusic-${{ env.VERSION }}-*.ipa
           if-no-files-found: error

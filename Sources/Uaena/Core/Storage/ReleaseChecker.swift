@@ -1,4 +1,7 @@
 import Foundation
+#if os(iOS)
+import UIKit
+#endif
 
 /// Looks up the latest GitHub release. iOS has no Sparkle, so Settings
 /// offers a manual check that links to the release page for re-sideloading.
@@ -54,7 +57,18 @@ enum ReleaseChecker {
               let html = obj["html_url"] as? String, let url = URL(string: html)
         else { throw ProviderRequestError.decoding("release") }
         let assets = obj["assets"] as? [[String: Any]] ?? []
-        let ipa = assets.first { ($0["name"] as? String)?.lowercased().hasSuffix(".ipa") == true }
+        // 双版本资产：按设备选对应包（iPad 选 iPad 版，其余 iPhone 版），
+        // 旧单包资产名不含后缀时回退任意 .ipa。
+        #if os(iOS)
+        let wantPad = UIDevice.current.userInterfaceIdiom == .pad
+        #else
+        let wantPad = false
+        #endif
+        let ipas = assets.filter { ($0["name"] as? String)?.lowercased().hasSuffix(".ipa") == true }
+        let ipa = ipas.first {
+            let n = ($0["name"] as? String)?.lowercased() ?? ""
+            return wantPad ? n.contains("ipad") : n.contains("iphone")
+        } ?? ipas.first
         let ipaURL = (ipa?["browser_download_url"] as? String).flatMap(URL.init)
         let ipaSize = (ipa?["size"] as? NSNumber)?.int64Value
         let notes = (obj["body"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
