@@ -236,7 +236,6 @@ private struct GeneralSettingsPage: View {
         #else
         SettingsPageForm {
             Section { themePicker }
-            UaenaCertImportSection()
             Section {
                 toggle("锁屏逐句歌词", detail: "锁屏、灵动岛与控制中心随句显示歌词，副标题显示歌名与歌手", isOn: $settings.lockScreenLyrics)
                 if settings.lockScreenLyrics {

@@ -29,8 +29,6 @@ final class IOSUpdater: NSObject, ObservableObject {
 
     @Published var phase: Phase = .idle
     @Published var showSheet = false
-    /// 本机证书导入状态（每台设备独立存储，iPhone 导入不等于 iPad 已导入）。
-    @Published var certImported = UaenaCertStore.isImported
     /// Last release found, kept so a failed download can retry in place.
     private(set) var lastRelease: ReleaseChecker.Release?
     private var lastCheckAt: Date?
@@ -68,7 +66,6 @@ final class IOSUpdater: NSObject, ObservableObject {
         // Keep a network update sheet from stealing input during transition UI tests.
         if !interactive && ProcessInfo.processInfo.environment["UAENA_PLAYER_TRANSITION_DIAGNOSTICS"] == "1" { return }
         lastCheckAt = Date()
-        certImported = UaenaCertStore.isImported
         phase = .checking
         if interactive { showSheet = true }
         Task {
@@ -99,78 +96,10 @@ final class IOSUpdater: NSObject, ObservableObject {
         }
     }
 
-    /// Uaena签名 path: hand IPA URL to our signer, which downloads,
-    /// signs with owner's certificate automatically, pops install prompt.
-    func installViaUaenaSign(_ release: ReleaseChecker.Release) {
-        guard let ipaURL = release.ipaURL else { openReleasePage(release); return }
-        // 内置自签名优先：证书已导入则下载后自动签名安装，机主只点系统确认。
-        if UaenaCertStore.isImported {
-            pendingDownloadFilename = "Uaena-\(release.version).ipa"
-            phase = .downloading(0)
-            Task {
-                do {
-                    let localURL = try await downloadIPAVerified(from: ipaURL, expectedSize: release.ipaSize)
-                    phase = .working("正在解包并签名…")
-                    let installPage = try await UaenaSelfSigner.shared.signAndInstall(
-                        ipaURL: localURL, version: release.version) { stage in
-                        Task { @MainActor in self.phase = .working(stage) }
-                    }
-                    phase = .handedOff
-                    presentInstallPage(installPage)
-                    armInstallWatchdog(release: release)
-                } catch {
-                    RunLog.error(.update, "自更新失败：\(RunLog.describe(error))")
-                    phase = .failed("自动签名安装失败：\(error.localizedDescription)，可改用「下载 IPA」")
-                }
-            }
-            return
-        }
-        // 未导入证书：不跳别的软件，留在更新弹窗内直接导入
-        // （证书按设备独立存储，每台设备各导入一次）。
-        certImported = false
-        RunLog.info(.update, "本机未导入自更新证书，留在弹窗内导入，不跳其他软件")
-        phase = .available(release)
-        showSheet = true
-    }
-
-    private var installWatchdog: Task<Void, Never>?
-
-    /// 半本地安装页用 Safari 打开（页内跳转 itms-services 弹系统确认）。
-    private func presentInstallPage(_ url: URL) {
-        guard let scene = UIApplication.shared.connectedScenes
-            .first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene,
-              let root = scene.keyWindow?.rootViewController else {
-            UIApplication.shared.open(url)
-            return
-        }
-        var presenter = root
-        while let next = presenter.presentedViewController { presenter = next }
-        presenter.present(SFSafariViewController(url: url), animated: true)
-    }
-
-    /// 看门狗：25 秒内系统没来取包 = 安装确认没弹出（清单走可信
-    /// HTTPS 托管，本地只观察取包），先关 Safari 弹层再给中文原因
-    /// 与重试/换方式，绝不无限卡在“准备”。
-    private func armInstallWatchdog(release: ReleaseChecker.Release) {
-        installWatchdog?.cancel()
-        installWatchdog = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(25))
-            guard !Task.isCancelled, let self else { return }
-            if !UaenaSelfSigner.shared.payloadFetched {
-                // 先关掉 Safari 安装页弹层，失败提示才看得见。
-                if let scene = UIApplication.shared.connectedScenes
-                    .first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene,
-                   let root = scene.keyWindow?.rootViewController {
-                    var top = root
-                    while let next = top.presentedViewController { top = next }
-                    if top is SFSafariViewController { top.dismiss(animated: true) }
-                }
-                phase = .failed("系统安装确认长时间没有弹出，可能是清单生成服务暂时不可用。"
-                    + "请确认网络正常后点「重试更新」；仍不行可改用下方「下载 IPA」"
-                    + "交给 Uaena签名或全能签安装。")
-                showSheet = true
-            }
-        }
+    /// 去商店更新：打开统一源地址，在全能签/uaena商店里下载新版。
+    func openStore() {
+        let url = URL(string: "https://i.zxcvbnm123.kdns.fr/src-1c420088e842da93/source.json")!
+        UIApplication.shared.open(url)
     }
 
     /// Download path: download the IPA into Documents (findable in the
@@ -366,29 +295,13 @@ struct IOSUpdaterSheet: View {
                     }
                     .frame(maxHeight: 180)
                 }
-                if updater.certImported {
-                    Text("证书已导入。点「立即更新」在本软件内自动下载、签名，最后点一下系统安装确认即可，不用跳别的软件，像 App Store 一样")
-                        .font(Theme.Typography.caption).foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                    primaryButton("立即更新") { updater.installViaUaenaSign(release) }
-                } else {
-                    Text("这台设备还没导入证书（证书按设备独立存储，iPhone 和 iPad 各导入一次）。在下面导入后点「立即更新」，全程在本软件内完成，不跳别的软件")
-                        .font(Theme.Typography.caption).foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                    Form { UaenaCertImportSection() }
-                        .frame(height: 280)
-                        .onChange(of: UaenaCertStore.isImported) { _ in
-                            updater.certImported = UaenaCertStore.isImported
-                        }
-                    primaryButton("导入后立即更新") {
-                        updater.certImported = UaenaCertStore.isImported
-                        if updater.certImported { updater.installViaUaenaSign(release) }
-                    }
+                Text("两种更新方式：直接下载安装包，或去商店更新。")
+                    .font(Theme.Typography.caption).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                HStack(spacing: 12) {
+                    primaryButton("下载 IPA") { updater.download(release) }
+                    primaryButton("去商店更新") { updater.openStore() }
                 }
-                Button("下载 IPA") { updater.download(release) }
-                    .buttonStyle(.plain)
-                    .font(Theme.Typography.body.weight(.medium))
-                    .foregroundStyle(Theme.accent)
 
             case .downloading(let progress):
                 ProgressRing(progress: progress)
@@ -412,7 +325,7 @@ struct IOSUpdaterSheet: View {
             case .handedOff:
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 44)).foregroundStyle(.green)
-                Text("已自动签名").font(Theme.Typography.cardTitle)
+                Text("已打开商店").font(Theme.Typography.cardTitle)
                 Text("已自动签名，Safari 安装页会弹出系统安装确认，点一下安装即可；25 秒没弹出会提示重试").font(Theme.Typography.caption).foregroundStyle(.secondary)
                 doneButton
 
@@ -422,11 +335,11 @@ struct IOSUpdaterSheet: View {
                 Text("更新失败").font(Theme.Typography.cardTitle)
                 Text(message).font(Theme.Typography.secondary)
                     .multilineTextAlignment(.center).foregroundStyle(.secondary)
-                Text("检查网络后重试；暂时关闭后，下次打开 App 会再次提醒更新。")
+                Text("检查网络后重试，或去商店更新。")
                     .font(Theme.Typography.caption).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                 if let release = updater.lastRelease {
-                    primaryButton("重试更新") { updater.installViaUaenaSign(release) }
+                    primaryButton("去商店更新") { updater.openStore() }
                     Button("换方式：下载 IPA") { updater.download(release) }
                         .buttonStyle(.plain)
                         .font(Theme.Typography.body.weight(.medium))
