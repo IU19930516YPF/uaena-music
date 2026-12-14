@@ -42,7 +42,12 @@ enum ReleaseChecker {
     static func normalizedVersion(_ raw: String) -> String {
         var v = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if v.lowercased().hasPrefix("v") { v = String(v.dropFirst()) }
-        var parts = v.split(separator: ".").map { Int($0) ?? 0 }
+        // 去预发布/构建后缀：0.6.24-beta、0.6.24+126 都按 0.6.24 算，
+        // 否则末段 Int 解析失败变 0，误判成 0.6.0（豆包修复）。
+        if let cut = v.firstIndex(where: { $0 == "-" || $0 == "+" }) {
+            v = String(v[..<cut])
+        }
+        var parts = v.split(separator: ".").map { Int($0.prefix(while: \.isNumber)) ?? 0 }
         while parts.count > 1, parts.last == 0 { parts.removeLast() }
         return parts.map(String.init).joined(separator: ".")
     }
@@ -106,8 +111,8 @@ enum ReleaseChecker {
 
     /// True when `remote` is newer than `local` (numeric dotted compare).
     static func isNewer(_ remote: String, than local: String) -> Bool {
-        let a = remote.split(separator: ".").map { Int($0) ?? 0 }
-        let b = local.split(separator: ".").map { Int($0) ?? 0 }
+        let a = normalizedVersion(remote).split(separator: ".").map { Int($0) ?? 0 }
+        let b = normalizedVersion(local).split(separator: ".").map { Int($0) ?? 0 }
         for i in 0..<max(a.count, b.count) {
             let x = i < a.count ? a[i] : 0
             let y = i < b.count ? b[i] : 0
