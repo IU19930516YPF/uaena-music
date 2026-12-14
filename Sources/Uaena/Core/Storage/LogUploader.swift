@@ -20,7 +20,7 @@ public final class LogUploader {
     private static let enabledKey = "uaena.logUpload.enabled"
     private static let offsetKey = "uaena.logUpload.offset"
     private static let chunkBytes = 2400          // 加密+base64 后仍低于 ntfy 4KB 上限
-    private static let maxBytesPerUpload = 96 * 1024
+    private static let maxBytesPerUpload = 32 * 1024
 
     private var timer: Timer?
     private var uploading = false
@@ -38,16 +38,22 @@ public final class LogUploader {
     public func start() {
         guard timer == nil else { return }
         _Concurrency.Task { await upload(reason: "启动") }
-        let timer = Timer(timeInterval: 300, repeats: true) { _ in
+        let timer = Timer(timeInterval: 60, repeats: true) { _ in
             DispatchQueue.main.async { LogUploader.shared.kick(reason: "定时") }
         }
-        timer.tolerance = 60
+        timer.tolerance = 15
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
         #if os(iOS)
         NotificationCenter.default.addObserver(
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
             DispatchQueue.main.async { LogUploader.shared.kick(reason: "进后台") }
+        }
+        // 崩前最后一刻也尽量把日志送出去：退到非活跃就上报，
+        // 不等 60 秒定时（今晚闪退日志未上报后台的教训）。
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { _ in
+            DispatchQueue.main.async { LogUploader.shared.kick(reason: "退非活跃") }
         }
         #endif
     }

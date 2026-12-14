@@ -434,8 +434,19 @@ final class KaraokeLineView: UIView {
         displayLink = nil
     }
 
+    private var lastDrawTime: CFTimeInterval = 0
+
     fileprivate func step(_ link: CADisplayLink) {
         FrameMeter.record("逐字歌词", link: link)
+        // 发热降载：逐字歌词 CoreText 重绘在主线程，温度严重时
+        // 60fps 是主线程满载/闪退主因之一（日志主线程 97%）。
+        // 偏热 30fps、严重 15fps、临界 10fps，歌词照常推进。
+        let level = ThermalGovernor.shared.level
+        let minInterval: CFTimeInterval = level >= 3 ? 0.1 : level >= 2 ? 1.0 / 15 : level >= 1 ? 1.0 / 30 : 0
+        if minInterval > 0 {
+            guard link.timestamp - lastDrawTime >= minInterval else { return }
+            lastDrawTime = link.timestamp
+        }
         guard let dirty = content.invalidatedRect(at: PlayerService.shared.lyricsCursor.playbackTime) else { return }
         // The renderer works bottom-up.
         let visible = CGRect(x: dirty.minX, y: bounds.height - dirty.maxY,
