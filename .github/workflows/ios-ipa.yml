@@ -27,7 +27,7 @@ jobs:
     # 2026-12-14 06:24 CST: macos-15 queue cancelled run 49170525162 after
     # ~15min with no runner (same all night). Try macos-26 queue; the Xcode
     # step still pins 26.3 / newest 26.x and fails loudly if none exists.
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
