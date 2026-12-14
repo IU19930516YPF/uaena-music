@@ -31,6 +31,71 @@ enum UaenaCertStore {
     }
     static var password: String { Keychain.get() ?? "" }
 
+    /// 已导入证书的有效期信息（只在本机解析已存文件，不外发、不打日志）。
+    struct ExpiryInfo {
+        let expirationDate: Date
+        let teamName: String?
+        let appIDName: String?
+        /// 剩余整天数（到期当天为 0，过期为负）。
+        var daysRemaining: Int {
+            let cal = Calendar.current
+            return cal.dateComponents([.day],
+                                      from: cal.startOfDay(for: Date()),
+                                      to: cal.startOfDay(for: expirationDate)).day ?? 0
+        }
+    }
+
+    /// 到期日取描述文件 ExpirationDate 与 p12 证书 notAfter 中较早者
+    /// （任一先过期签名都会失效）；两者都读不到返回 nil。
+    static func expiryInfo() -> ExpiryInfo? {
+        let provisionInfo = provisionExpiry()
+        let certDate = p12NotAfter()
+        let dates = [provisionInfo?.date, certDate].compactMap { $0 }
+        guard let earliest = dates.min() else { return nil }
+        return ExpiryInfo(expirationDate: earliest,
+                          teamName: provisionInfo?.teamName,
+                          appIDName: provisionInfo?.appIDName)
+    }
+
+    /// mobileprovision 是 CMS 签名包裹的 plist，截取其中的 XML 段解析。
+    private static func provisionExpiry() -> (date: Date, teamName: String?, appIDName: String?)? {
+        guard let data = try? Data(contentsOf: provision),
+              let text = String(data: data, encoding: .isoLatin1),
+              let start = text.range(of: "<?xml"),
+              let end = text.range(of: "</plist>"),
+              let plistData = String(text[start.lowerBound..<end.upperBound])
+                .data(using: .isoLatin1),
+              let plist = try? PropertyListSerialization.propertyList(
+                from: plistData, options: [], format: nil) as? [String: Any],
+              let date = plist["ExpirationDate"] as? Date
+        else { return nil }
+        return (date, plist["TeamName"] as? String, plist["AppIDName"] as? String)
+    }
+
+    /// 用钥匙串里的密码打开 p12，读证书 notAfter。
+    private static func p12NotAfter() -> Date? {
+        guard let data = try? Data(contentsOf: p12) else { return nil }
+        let options = [kSecImportExportPassphrase as String: password] as CFDictionary
+        var items: CFArray?
+        guard SecPKCS12Import(data as CFData, options, &items) == errSecSuccess,
+              let dicts = items as? [[String: Any]],
+              let identity = dicts.first?[kSecImportItemIdentity as String]
+        else { return nil }
+        var cert: SecCertificate?
+        guard SecIdentityCopyCertificate(identity as! SecIdentity, &cert) == errSecSuccess,
+              let cert,
+              let values = SecCertificateCopyValues(
+                cert, [kSecOIDX509V1ValidityNotAfter] as CFArray, nil) as? [String: Any],
+              let entry = values[kSecOIDX509V1ValidityNotAfter as String] as? [String: Any]
+        else { return nil }
+        // 值可能是 Date，也可能是自 2001 参考日期起的秒数。
+        if let date = entry[kSecPropertyKeyValue as String] as? Date { return date }
+        if let seconds = entry[kSecPropertyKeyValue as String] as? NSNumber {
+            return Date(timeIntervalSinceReferenceDate: seconds.doubleValue)
+        }
+        return nil
+    }
+
     enum Keychain {
         static let service = "app.uaena.music.cert"
         static func set(_ value: String) {
@@ -157,6 +222,7 @@ struct UaenaCertImportSection: SwiftUI.View {
     @State private var password = ""
     @State private var message: String?
     @State private var imported = UaenaCertStore.isImported
+    @State private var expiry: UaenaCertStore.ExpiryInfo?
 
     enum PickKind { case p12, provision }
 
@@ -164,6 +230,7 @@ struct UaenaCertImportSection: SwiftUI.View {
         Section {
             if imported {
                 Label("证书已导入，更新将自动签名安装", systemImage: "checkmark.seal.fill")
+                expiryRows
             }
             Button(p12Name.map { "p12 已选择：\($0)（点按重选）" } ?? "选择 p12 证书文件") { pick(.p12) }
             Button(provisionName.map { "描述文件已选择：\($0)（点按重选）" } ?? "选择描述文件（mobileprovision）") { pick(.provision) }
@@ -176,6 +243,42 @@ struct UaenaCertImportSection: SwiftUI.View {
         } footer: {
             Text("证书只导入一次、只存在这台手机上，密码存钥匙串。之后点「立即更新」自动下载、自动签名，只需点一下系统安装确认。")
         }
+        .onAppear { refreshExpiry() }
+    }
+
+    /// 有效期展示：到期日期 + 剩余天数，14 天内标红、过期明确提示。
+    @ViewBuilder
+    private var expiryRows: some SwiftUI.View {
+        if let expiry {
+            let days = expiry.daysRemaining
+            let urgent = days <= 14
+            LabeledContent("证书到期") {
+                Text(expiry.expirationDate.formatted(
+                    .dateTime.year().month().day()))
+            }
+            LabeledContent("剩余有效期") {
+                Text(days < 0 ? "已过期 \(-days) 天，请重新导入证书"
+                     : days == 0 ? "今天到期，请尽快重新导入证书"
+                     : "还有 \(days) 天")
+                    .foregroundStyle(urgent ? Color.red : Color.secondary)
+                    .fontWeight(urgent ? .semibold : .regular)
+            }
+            if let team = expiry.teamName {
+                LabeledContent("团队", value: team)
+                    .foregroundStyle(.secondary)
+            }
+            if let app = expiry.appIDName {
+                LabeledContent("描述文件", value: app)
+                    .foregroundStyle(.secondary)
+            }
+        } else {
+            Text("证书有效期读取失败，重新导入证书后可显示到期时间。")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func refreshExpiry() {
+        expiry = imported ? UaenaCertStore.expiryInfo() : nil
     }
 
     private func pick(_ kind: PickKind) {
@@ -208,6 +311,7 @@ struct UaenaCertImportSection: SwiftUI.View {
         do {
             try UaenaCertStore.save(p12Data: p12Data, provisionData: provisionData, password: password)
             imported = true
+            refreshExpiry()
             message = "已保存。之后更新全自动。"
         } catch {
             message = "保存失败：\(error.localizedDescription)"

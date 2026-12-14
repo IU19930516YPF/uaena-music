@@ -14,8 +14,8 @@ permissions:
 
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-  VERSION: "0.6.20" # 证书导入+歌词自动恢复+转场白边三修同版
-  BUILD_NUMBER: "122"
+  VERSION: "0.6.21" # 转场白边三层堵+证书有效期展示
+  BUILD_NUMBER: "123"
 
 jobs:
   ios-ipa:

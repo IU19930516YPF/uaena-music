@@ -862,10 +862,54 @@ public struct IOSMainWindow: View {
             for window in scene.windows {
                 window.overrideUserInterfaceStyle = style
                 // 播放页下滑缩小 zoom 转场时底层页面被系统缩放内缩，
-                // 露出的窗口底色默认白色成一圈白边（机主 2026-12-14
-                // 录屏反馈）；窗口底色改黑，转场全程不露白。
+                // 四周露出的是窗口之上的默认白底（机主 2026-12-14
+                // 两次真机反馈）：0.6.20 只设 window.backgroundColor
+                // 黑色仍白，说明白层在窗口之上——根 hosting view 的
+                // 系统白底全屏垫在缩放内容之下。逐层堵：窗口黑底、
+                // 窗口最底层垫全屏全局背景图、根视图底色透明让
+                // 背景图透出，转场全程任何一层都不露白。
                 window.backgroundColor = .black
+                installTransitionBackdrop(in: window, appearance: appearance)
+                window.rootViewController?.view.backgroundColor = .clear
             }
+        }
+    }
+
+    /// 窗口最底层的全屏背景垫：与全局背景层同一张模糊图（无图时
+    /// 用与渐变底接近的纯色），zoom 转场内缩底层页面时四周露出的
+    /// 是它而不是系统白底。只垫一次，图/参数变化时刷新内容。
+    private static func installTransitionBackdrop(in window: UIWindow,
+                                                  appearance: AppAppearance) {
+        let tag = 0x5541_454E // "UAEN"
+        let backdrop: UIView
+        if let existing = window.viewWithTag(tag) {
+            backdrop = existing
+        } else {
+            backdrop = UIView(frame: window.bounds)
+            backdrop.tag = tag
+            backdrop.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            backdrop.isUserInteractionEnabled = false
+            let imageView = UIImageView(frame: backdrop.bounds)
+            imageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            imageView.contentMode = .scaleAspectFill
+            imageView.clipsToBounds = true
+            backdrop.addSubview(imageView)
+            window.insertSubview(backdrop, at: 0)
+        }
+        backdrop.frame = window.bounds
+        let dark: Bool = switch appearance {
+        case .dark: true
+        case .light: false
+        case .auto: window.traitCollection.userInterfaceStyle == .dark
+        }
+        backdrop.backgroundColor = dark
+            ? UIColor(red: 0.08, green: 0.10, blue: 0.16, alpha: 1)
+            : UIColor(red: 0.84, green: 0.88, blue: 0.98, alpha: 1)
+        let store = UaenaBackgroundStore.shared
+        let params = store.resolvedParams(for: UaenaBackgroundStore.globalKey)
+        if let imageView = backdrop.subviews.first as? UIImageView {
+            imageView.image = store.resolvedBlurredImage(
+                for: UaenaBackgroundStore.globalKey, blur: params.blur)
         }
     }
 
@@ -893,6 +937,11 @@ public struct IOSMainWindow: View {
             // back to the system; set the windows' own style too.
             .onAppear { Self.applyWindowStyle(settings.appearance) }
             .onChange(of: settings.appearance) { Self.applyWindowStyle($0) }
+            // 全局背景图/参数一变就刷新窗口背景垫，转场露出的
+            // 四周与当前背景一致；回前台也补刷一次（窗口可能重建）。
+            .onReceive(NotificationCenter.default.publisher(for: .uaenaBackgroundChanged)) { _ in
+                Self.applyWindowStyle(settings.appearance)
+            }
             .environment(\.openLogin, loginRouter.action { showLogin = true })
             .environment(\.openDestination, destinationRouter.action(openDestination))
             .modifier(PlaybackLifecycle())
@@ -916,7 +965,10 @@ public struct IOSMainWindow: View {
             }
             .onChange(of: scenePhase) { phase in
                 // Back to foreground: re-check (throttled inside).
-                if phase == .active { IOSUpdater.shared.checkIfDue() }
+                if phase == .active {
+                    IOSUpdater.shared.checkIfDue()
+                    Self.applyWindowStyle(settings.appearance)
+                }
             }
             .task {
                 // Hourly re-check while the app stays open.
@@ -962,7 +1014,10 @@ public struct IOSMainWindow: View {
     private func systemNowPlayingPresentation(isPresented: Binding<Bool>) -> some View {
         if #available(iOS 16.4, *) {
             nowPlayingPresentation(isPresented: isPresented)
-                .presentationBackground(.clear)
+                // 不用 .clear：zoom 转场内缩底层页面时，.clear 让
+                // 系统拿默认白底填四周（0.6.20 真机仍一圈白边）。
+                // 垫全局背景层，四周露出的与页面背景一致。
+                .presentationBackground { UaenaBackgroundLayer() }
         } else {
             nowPlayingPresentation(isPresented: isPresented)
         }
