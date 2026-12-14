@@ -33,6 +33,26 @@ struct UaenaIdentityTests {
         #expect(release.version == "0.1.1")
         #expect(release.ipaURL?.lastPathComponent == "Uaena-iOS-0.1.1.ipa")
     }
+    @Test func sameVersionSameBuildNeverPromptsUpdate() {
+        func release(_ v: String, _ b: Int?) -> ReleaseChecker.Release {
+            ReleaseChecker.Release(version: v, build: b, notes: "",
+                                   url: URL(string: "https://example.com")!,
+                                   ipaURL: nil, ipaSize: nil)
+        }
+        // 同版本同构建：绝不弹窗（含 v 前缀/空白/尾部 .0 写法）。
+        #expect(!ReleaseChecker.isNewer(release("0.6.24", 126), currentVersion: "0.6.24", currentBuild: 126))
+        #expect(!ReleaseChecker.isNewer(release("v0.6.24", 126), currentVersion: "0.6.24 ", currentBuild: 126))
+        #expect(!ReleaseChecker.isNewer(release("0.6.24.0", 126), currentVersion: "0.6.24", currentBuild: 126))
+        // 同版本构建未知/更低：不弹；同版本更高构建：弹。
+        #expect(!ReleaseChecker.isNewer(release("0.6.24", nil), currentVersion: "0.6.24", currentBuild: 126))
+        #expect(!ReleaseChecker.isNewer(release("0.6.24", 126), currentVersion: "0.6.24", currentBuild: 0))
+        #expect(!ReleaseChecker.isNewer(release("0.6.24", 125), currentVersion: "0.6.24", currentBuild: 126))
+        #expect(ReleaseChecker.isNewer(release("0.6.24", 127), currentVersion: "0.6.24", currentBuild: 126))
+        // 版本更高弹、更低不弹。
+        #expect(ReleaseChecker.isNewer(release("0.6.25", 127), currentVersion: "0.6.24", currentBuild: 126))
+        #expect(!ReleaseChecker.isNewer(release("0.6.23", 125), currentVersion: "0.6.24", currentBuild: 126))
+    }
+
     @MainActor @Test func loginTransferRejectsOtherProductBeforeCredentialAccess() throws {
         let account = MusicAccount(id: "netease:42", provider: .netease, userID: "42",
                                    nickname: "Fixture", credentials: ["MUSIC_U": "synthetic"])

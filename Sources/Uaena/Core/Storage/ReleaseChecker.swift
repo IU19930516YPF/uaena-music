@@ -26,21 +26,41 @@ enum ReleaseChecker {
     }
 
     static var currentVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+        normalizedVersion(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")
     }
 
     static var currentBuild: Int {
-        Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") ?? 0
+        // 签名工具可能把构建号写成数字而非字符串，两种都认。
+        if let s = Bundle.main.infoDictionary?["CFBundleVersion"] as? String {
+            return Int(s.trimmingCharacters(in: .whitespaces)) ?? 0
+        }
+        return (Bundle.main.infoDictionary?["CFBundleVersion"] as? NSNumber)?.intValue ?? 0
+    }
+
+    /// 规范化版本号：去空白、去 v 前缀、去尾部 .0，
+    /// 让 "v0.6.23" / "0.6.23 " / "0.6.23.0" 都判为同一版本。
+    static func normalizedVersion(_ raw: String) -> String {
+        var v = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if v.lowercased().hasPrefix("v") { v = String(v.dropFirst()) }
+        var parts = v.split(separator: ".").map { Int($0) ?? 0 }
+        while parts.count > 1, parts.last == 0 { parts.removeLast() }
+        return parts.map(String.init).joined(separator: ".")
+    }
+
+    static func isNewer(_ release: Release) -> Bool {
+        isNewer(release, currentVersion: currentVersion, currentBuild: currentBuild)
     }
 
     /// Newer by version, then by build number within the same version.
-    static func isNewer(_ release: Release) -> Bool {
-        let remote = release.version.trimmingCharacters(in: .whitespaces)
-            .lowercased().hasPrefix("v") ? String(release.version.dropFirst()) : release.version
-        if isNewer(remote, than: currentVersion) { return true }
-        // 同版本绝不提示（构建号缺失/相等/更低都不弹），
-        // 避免已是最新还重复提示更新。
-        if remote == currentVersion, let build = release.build { return build > currentBuild }
+    /// 同版本同构建绝不弹窗；同版本但本机或远程构建号未知也不弹，
+    /// 避免更新到最新后还被强制更新弹窗挡住。
+    static func isNewer(_ release: Release, currentVersion: String, currentBuild: Int) -> Bool {
+        let remote = normalizedVersion(release.version)
+        let local = normalizedVersion(currentVersion)
+        if isNewer(remote, than: local) { return true }
+        if remote == local, let build = release.build, currentBuild > 0 {
+            return build > currentBuild
+        }
         return false
     }
 
