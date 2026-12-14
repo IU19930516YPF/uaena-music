@@ -75,6 +75,13 @@ final class UaenaSelfSigner {
         else { throw NSError(domain: "UaenaSelfSign", code: 1,
                              userInfo: [NSLocalizedDescriptionKey: "IPA 里找不到应用"]) }
         let appURL = payload.appendingPathComponent(appName)
+        // 权限收紧：内嵌签名只能更新音乐软件本身，校验 Bundle ID 才签，
+        // 不能签别的 IPA、不能导出滥用。分享给别人也是各自导自己的证书、只能更新本软件。
+        let info = NSDictionary(contentsOf: appURL.appendingPathComponent("Info.plist"))
+        guard info?["CFBundleIdentifier"] as? String == "app.uaena.music" else {
+            throw NSError(domain: "UaenaSelfSign", code: 4,
+                          userInfo: [NSLocalizedDescriptionKey: "不是 Uaena Music 官方更新包，已拒绝签名"])
+        }
         let ok: Bool = await withCheckedContinuation { cont in
             _ = Zsign.sign(appPath: appURL.path,
                            provisionPath: UaenaCertStore.provision.path,
