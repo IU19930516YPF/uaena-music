@@ -844,6 +844,10 @@ public struct IOSMainWindow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var showLogin = false
+    /// 回前台黑屏修复：进过后台再回来时重建内容层（导航路径在本层保留），
+    /// 避免 iPad 切出去再回来整屏只剩窗口黑底、必须杀掉重开。
+    @State private var foregroundGeneration = 0
+    @State private var wasBackgrounded = false
     @State private var homePath: [Destination] = []
     @State private var searchPath: [Destination] = []
     @State private var libraryPath: [Destination] = []
@@ -873,6 +877,7 @@ public struct IOSMainWindow: View {
 
     public var body: some View {
         presentationRoot
+            .id(foregroundGeneration)
             .background { UaenaBackgroundLayer() }
             .modifier(UaenaSplashOverlay())
             .environment(\.nowPlayingTransitionNamespace, nowPlayingTransition)
@@ -932,8 +937,13 @@ public struct IOSMainWindow: View {
                 if phase == .active {
                     IOSUpdater.shared.checkIfDue()
                     Self.applyWindowStyle(settings.appearance)
+                    if wasBackgrounded {
+                        wasBackgrounded = false
+                        foregroundGeneration += 1
+                    }
                 }
                 if phase == .background {
+                    wasBackgrounded = true
                     // 进后台先瘦身：图片内存缓存清掉，降后台被回收概率。
                     ImageCache.shared.trimMemory()
                 }
