@@ -207,7 +207,9 @@ struct NowPlayingView: View {
     @ViewBuilder
     private var backdrop: some View {
         // 全局自定义背景启用时播放页跟随全局，改完立即刷新。
-        if backgroundStore.globalEnabled, backgroundStore.hasGlobalImage {
+        if UaenaDiag.fluidOff {
+            Color(red: 0.08, green: 0.06, blue: 0.12).ignoresSafeArea()
+        } else if backgroundStore.globalEnabled, backgroundStore.hasGlobalImage {
             UaenaBackgroundLayer()
         } else {
             NowPlayingFluidBackground(artwork: artworkImage, artworkKey: player.currentTrack?.album.picUrl,
