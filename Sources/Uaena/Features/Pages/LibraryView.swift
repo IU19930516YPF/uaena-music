@@ -77,6 +77,7 @@ struct LibraryView: View {
                 accountHeader
                     .padding(.horizontal, phoneLayout.contentInset)
                     .padding(.top, Theme.Spacing.component)
+                UaenaLibrarySection()
                 if !aggregate.providers.isEmpty { AggregateLibrarySections() }
                 PlayerClearanceSpacer()
             }

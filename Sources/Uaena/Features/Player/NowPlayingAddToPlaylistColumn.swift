@@ -132,6 +132,8 @@ struct AddToPlaylistContent: View {
                         creationEditor(on: createPlatform)
                         Divider().overlay(separator)
                     }
+                    UaenaPlaylistSheetSection(track: track, isPlayerPanel: isPlayerPanel, onClose: onClose)
+                    Divider().overlay(separator)
                     if platforms.isEmpty {
                         Text("登录音乐平台后即可收藏歌曲")
                             .foregroundStyle(secondaryForeground)

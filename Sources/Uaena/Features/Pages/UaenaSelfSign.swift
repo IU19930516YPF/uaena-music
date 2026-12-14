@@ -190,10 +190,12 @@ final class UaenaSelfSigner {
     /// 被系统看门狗回收表现为闪退（机主 2026-12-14 18:43 反馈）。
     /// 重活全挪后台线程，主线程只起服务器与弹安装确认。
     /// 返回半本地安装页地址，调用方用 Safari 打开并起看门狗。
-    func signAndInstall(ipaURL: URL, version: String) async throws -> URL {
+    func signAndInstall(ipaURL: URL, version: String,
+                        onStage: @escaping @Sendable (String) -> Void = { _ in }) async throws -> URL {
         let signedIPA = try await Task.detached(priority: .userInitiated) {
-            try await Self.prepareSignedIPA(ipaURL: ipaURL, version: version)
+            try await Self.prepareSignedIPA(ipaURL: ipaURL, version: version, onStage: onStage)
         }.value
+        onStage("正在准备系统安装确认…")
         manifestFetched = false
         payloadFetched = false
         try startServer(ipa: signedIPA, version: version)
@@ -203,13 +205,27 @@ final class UaenaSelfSigner {
         return url
     }
 
-    private nonisolated static func prepareSignedIPA(ipaURL: URL, version: String) async throws -> URL {
+    private nonisolated static func prepareSignedIPA(ipaURL: URL, version: String,
+                                                     onStage: @escaping @Sendable (String) -> Void) async throws -> URL {
         let fm = FileManager.default
         let work = fm.temporaryDirectory.appendingPathComponent("uaena-selfsign", isDirectory: true)
         try? fm.removeItem(at: work)
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
         let unzipDir = work.appendingPathComponent("unzipped", isDirectory: true)
-        try Zip.unzipFile(ipaURL, destination: unzipDir, overwrite: true, password: nil)
+        onStage("正在解包更新包…")
+        // 解包失败清目录重试一次；仍失败给中文分步原因，不甩 ZipError 码。
+        var unzipError: Error?
+        for _ in 1...2 {
+            do {
+                try? fm.removeItem(at: unzipDir)
+                try Zip.unzipFile(ipaURL, destination: unzipDir, overwrite: true, password: nil)
+                unzipError = nil; break
+            } catch { unzipError = error }
+        }
+        if let unzipError {
+            throw NSError(domain: "UaenaSelfSign", code: 5, userInfo: [
+                NSLocalizedDescriptionKey: "解包失败：更新包可能下载不完整（\(unzipError.localizedDescription)），请重试更新"])
+        }
         let payload = unzipDir.appendingPathComponent("Payload")
         guard let appName = try fm.contentsOfDirectory(atPath: payload.path).first(where: { $0.hasSuffix(".app") })
         else { throw NSError(domain: "UaenaSelfSign", code: 1,
@@ -222,6 +238,7 @@ final class UaenaSelfSigner {
             throw NSError(domain: "UaenaSelfSign", code: 4,
                           userInfo: [NSLocalizedDescriptionKey: "不是 Uaena Music 官方更新包，已拒绝签名"])
         }
+        onStage("正在用你的证书签名…")
         let ok: Bool = await withCheckedContinuation { cont in
             _ = Zsign.sign(appPath: appURL.path,
                            provisionPath: UaenaCertStore.provision.path,
@@ -232,8 +249,14 @@ final class UaenaSelfSigner {
         }
         guard ok else { throw NSError(domain: "UaenaSelfSign", code: 2,
                                       userInfo: [NSLocalizedDescriptionKey: "签名失败，请检查证书与密码"]) }
+        onStage("正在打包签名后的安装包…")
         let signedIPA = work.appendingPathComponent("Uaena-\(version)-signed.ipa")
-        try Zip.zipFiles(paths: [payload], zipFilePath: signedIPA, password: nil, progress: nil)
+        do {
+            try Zip.zipFiles(paths: [payload], zipFilePath: signedIPA, password: nil, progress: nil)
+        } catch {
+            throw NSError(domain: "UaenaSelfSign", code: 6, userInfo: [
+                NSLocalizedDescriptionKey: "打包失败：\(error.localizedDescription)，请重试更新"])
+        }
         return signedIPA
     }
 

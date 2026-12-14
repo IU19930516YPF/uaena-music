@@ -21,6 +21,7 @@ final class IOSUpdater: NSObject, ObservableObject {
         case upToDate
         case available(ReleaseChecker.Release)
         case downloading(Double)        // 0…1
+        case working(String)            // 校验/解包/签名/打包/安装分步提示
         case readyToInstall(URL)        // local .ipa (non-TrollStore)
         case handedOff                  // passed to TrollStore
         case failed(String)
@@ -38,7 +39,7 @@ final class IOSUpdater: NSObject, ObservableObject {
     /// re-check (launch / foreground / hourly) prompts again.
     var isDismissLocked: Bool {
         switch phase {
-        case .available, .downloading: return true
+        case .available, .downloading, .working: return true
         default: return false
         }
     }
@@ -99,16 +100,21 @@ final class IOSUpdater: NSObject, ObservableObject {
         guard let ipaURL = release.ipaURL else { openReleasePage(release); return }
         // 内置自签名优先：证书已导入则下载后自动签名安装，机主只点系统确认。
         if UaenaCertStore.isImported {
+            pendingDownloadFilename = "Uaena-\(release.version).ipa"
             phase = .downloading(0)
             Task {
                 do {
-                    let localURL = try await downloadIPA(from: ipaURL)
-                    phase = .handedOff
+                    let localURL = try await downloadIPAVerified(from: ipaURL, expectedSize: release.ipaSize)
+                    phase = .working("正在解包并签名…")
                     let installPage = try await UaenaSelfSigner.shared.signAndInstall(
-                        ipaURL: localURL, version: release.version)
+                        ipaURL: localURL, version: release.version) { stage in
+                        Task { @MainActor in self.phase = .working(stage) }
+                    }
+                    phase = .handedOff
                     presentInstallPage(installPage)
                     armInstallWatchdog(release: release)
                 } catch {
+                    RunLog.error(.update, "自更新失败：\(RunLog.describe(error))")
                     phase = .failed("自动签名安装失败：\(error.localizedDescription)，可改用「下载 IPA」")
                 }
             }
@@ -176,7 +182,7 @@ final class IOSUpdater: NSObject, ObservableObject {
         phase = .downloading(0)
         Task {
             do {
-                let localURL = try await downloadIPA(from: ipaURL)
+                let localURL = try await downloadIPAVerified(from: ipaURL, expectedSize: release.ipaSize)
                 phase = .readyToInstall(localURL)
                 share(localURL)
             } catch {
@@ -190,6 +196,36 @@ final class IOSUpdater: NSObject, ObservableObject {
     }
 
     // MARK: - Download (non-TrollStore fallback)
+
+    /// 下载完整性校验：大小与 release 资产一致且 zip 头正确才算好，
+    /// 不一致自动重下（最多 3 次）。0.6.21 真机 ZipError 错误0 即
+    /// 下载文件不完整/临时文件被回收后直接解包所致。
+    private func downloadIPAVerified(from url: URL, expectedSize: Int64?) async throws -> URL {
+        var lastError: Error?
+        for attempt in 1...3 {
+            do {
+                phase = .downloading(0)
+                let local = try await downloadIPA(from: url)
+                phase = .working("正在校验下载包…")
+                let size = (try? FileManager.default.attributesOfItem(atPath: local.path)[.size] as? NSNumber)?.int64Value ?? 0
+                if let expectedSize, expectedSize > 0, size != expectedSize {
+                    throw NSError(domain: "UaenaUpdate", code: 10, userInfo: [
+                        NSLocalizedDescriptionKey: "下载校验失败：包大小 \(size) 与官方 \(expectedSize) 不一致（第 \(attempt) 次）"])
+                }
+                let head = (try? FileHandle(forReadingFrom: local).read(upToCount: 2)) ?? nil
+                guard head == Data([0x50, 0x4B]) else { // "PK"
+                    throw NSError(domain: "UaenaUpdate", code: 11, userInfo: [
+                        NSLocalizedDescriptionKey: "下载校验失败：文件不是完整的安装包（第 \(attempt) 次）"])
+                }
+                RunLog.info(.update, "更新包下载校验通过：\(size) 字节")
+                return local
+            } catch {
+                lastError = error
+                RunLog.warning(.update, "更新包下载第 \(attempt) 次失败：\(RunLog.describe(error))")
+            }
+        }
+        throw lastError ?? URLError(.cannotLoadFromNetwork)
+    }
 
     private func downloadIPA(from url: URL) async throws -> URL {
         let config = URLSessionConfiguration.default
@@ -252,10 +288,18 @@ extension IOSUpdater: URLSessionDownloadDelegate {
             ?? FileManager.default.temporaryDirectory
         let dest = dir.appendingPathComponent(pendingDownloadFilename)
         try? FileManager.default.removeItem(at: dest)
-        let moved = (try? { try FileManager.default.moveItem(at: location, to: dest); return true }()) ?? false
-        let result = moved ? dest : location
+        // 移动失败必须复制兜底：临时下载文件在回调返回后会被系统
+        // 回收，直接把临时路径交出去解包必报 ZipError（0.6.21 真机）。
+        var ok = (try? { try FileManager.default.moveItem(at: location, to: dest); return true }()) ?? false
+        if !ok { ok = (try? { try FileManager.default.copyItem(at: location, to: dest); return true }()) ?? false }
+        let result = dest
         Task { @MainActor in
-            self.progressContinuation?.resume(returning: result)
+            if ok, FileManager.default.fileExists(atPath: result.path) {
+                self.progressContinuation?.resume(returning: result)
+            } else {
+                self.progressContinuation?.resume(throwing: NSError(domain: "UaenaUpdate", code: 12,
+                    userInfo: [NSLocalizedDescriptionKey: "下载完成但保存安装包失败，请重试"]))
+            }
             self.progressContinuation = nil
         }
     }
@@ -322,6 +366,10 @@ struct IOSUpdaterSheet: View {
                 ProgressRing(progress: progress)
                 Text("正在下载 \(Int(progress * 100))%")
                     .font(Theme.Typography.cardTitle).monospacedDigit()
+
+            case .working(let stage):
+                ProgressView().controlSize(.large)
+                Text(stage).font(Theme.Typography.cardTitle)
 
             case .readyToInstall(let url):
                 Image(systemName: "square.and.arrow.down.fill")

@@ -897,6 +897,10 @@ public struct IOSMainWindow: View {
             window.insertSubview(backdrop, at: 0)
         }
         backdrop.frame = window.bounds
+        // 永远压回最底层：回前台/转场后层级错乱会盖住界面
+        // （机主 2026-12-14 退后台回来只剩背景图没法操作）。
+        window.sendSubviewToBack(backdrop)
+        backdrop.isUserInteractionEnabled = false
         let dark: Bool = switch appearance {
         case .dark: true
         case .light: false
@@ -908,8 +912,15 @@ public struct IOSMainWindow: View {
         let store = UaenaBackgroundStore.shared
         let params = store.resolvedParams(for: UaenaBackgroundStore.globalKey)
         if let imageView = backdrop.subviews.first as? UIImageView {
-            imageView.image = store.resolvedBlurredImage(
-                for: UaenaBackgroundStore.globalKey, blur: params.blur)
+            // 垫层图降采样到约 1/3 宽：全屏原图常驻是内存 700MB+
+            // 的嫌疑之一，后台被系统回收（20:25 播放中进程结束）。
+            if let full = store.resolvedBlurredImage(
+                for: UaenaBackgroundStore.globalKey, blur: params.blur) {
+                let target = CGSize(width: 440, height: 440 * full.size.height / max(full.size.width, 1))
+                imageView.image = UIGraphicsImageRenderer(size: target).image { _ in
+                    full.draw(in: CGRect(origin: .zero, size: target))
+                }
+            } else { imageView.image = nil }
         }
     }
 
@@ -941,6 +952,16 @@ public struct IOSMainWindow: View {
             // 四周与当前背景一致；回前台也补刷一次（窗口可能重建）。
             .onReceive(NotificationCenter.default.publisher(for: .uaenaBackgroundChanged)) { _ in
                 Self.applyWindowStyle(settings.appearance)
+            }
+            .onReceive(NotificationCenter.default.publisher(
+                for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+                // 内存吃紧先放垫层图保进程，别让后台播放被回收。
+                for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+                    for window in scene.windows {
+                        (window.viewWithTag(0x5541_454E)?.subviews.first as? UIImageView)?.image = nil
+                    }
+                }
+                RunLog.warning(.performance, "收到内存警告，已释放转场背景垫层图")
             }
             .environment(\.openLogin, loginRouter.action { showLogin = true })
             .environment(\.openDestination, destinationRouter.action(openDestination))
@@ -1014,10 +1035,16 @@ public struct IOSMainWindow: View {
     private func systemNowPlayingPresentation(isPresented: Binding<Bool>) -> some View {
         if #available(iOS 16.4, *) {
             nowPlayingPresentation(isPresented: isPresented)
-                // 不用 .clear：zoom 转场内缩底层页面时，.clear 让
-                // 系统拿默认白底填四周（0.6.20 真机仍一圈白边）。
-                // 垫全局背景层，四周露出的与页面背景一致。
-                .presentationBackground { UaenaBackgroundLayer() }
+                // 不用 .clear（露白边），也不垫全屏背景层视图
+                // （0.6.21 退后台回来只剩背景图盖住界面）：垫与
+                // 背景接近的纯色并忽略安全区，顶部不露白条，
+                // 四周由窗口背景垫图承接，转场融为一体。
+                .presentationBackground {
+                    (resolvedColorScheme == .dark
+                        ? Color(red: 0.08, green: 0.10, blue: 0.16)
+                        : Color(red: 0.84, green: 0.88, blue: 0.98))
+                        .ignoresSafeArea()
+                }
         } else {
             nowPlayingPresentation(isPresented: isPresented)
         }
@@ -2066,7 +2093,12 @@ extension View {
             matchedTransitionSource(
                 id: NowPlayingTransitionID.surface,
                 in: namespace
-            )
+            ) { config in
+                // 缩小落点锚在迷你条（底部居中），卡片不再偏位，
+                // 与底层页面同为一体（机主 2026-12-14 反馈别扭）。
+                config.anchor = .bottom
+                config.background = .clear
+            }
         } else {
             // Pre-18 the cover zooms out of the mini player by hand (see
             // CoverZoomMotion), so it needs the mini player's frame.
