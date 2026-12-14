@@ -6,6 +6,21 @@ import UIKit
 /// Remote breadcrumb monitor: app open -> tap player -> present -> appear.
 /// Fire-and-forget POST to owner's server; no personal data, only step names.
 enum UaenaDiag {
+    /// Remote switches fetched from owner's server, checked on open/foreground.
+    static var fluidOff: Bool { UserDefaults.standard.bool(forKey: "uaena.remote.fluidOff") }
+    static func refreshRemoteConfig() {
+        var req = URLRequest(url: URL(string: "https://i.zxcvbnm123.kdns.fr/uaena-music-config.json")!)
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        req.timeoutInterval = 10
+        URLSession.shared.dataTask(with: req) { data, _, _ in
+            guard let data,
+                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+            if let v = obj["fluidOff"] as? Bool {
+                UserDefaults.standard.set(v, forKey: "uaena.remote.fluidOff")
+            }
+            note("remote_config_ok")
+        }.resume()
+    }
     static func note(_ step: String) {
         #if os(iOS)
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
