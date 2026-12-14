@@ -362,6 +362,10 @@ actor ImageCache {
 
     /// Existing views may finish loading their image, but requests started
     /// before the clear cannot refill either disk or memory caches afterwards.
+    /// 内存警告/进后台时清内存缓存保进程（磁盘缓存保留，回前台重解码）。
+    /// 0.6.21 内存 534→829MB 持续上涨、后台播放两次被系统回收。
+    nonisolated func trimMemory() { memory.removeAllObjects() }
+
     func clear() throws {
         generation += 1
         diskBytes = 0

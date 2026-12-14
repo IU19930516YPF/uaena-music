@@ -961,7 +961,8 @@ public struct IOSMainWindow: View {
                         (window.viewWithTag(0x5541_454E)?.subviews.first as? UIImageView)?.image = nil
                     }
                 }
-                RunLog.warning(.performance, "收到内存警告，已释放转场背景垫层图")
+                ImageCache.shared.trimMemory()
+                RunLog.warning(.performance, "收到内存警告，已释放转场背景垫层图与图片内存缓存")
             }
             .environment(\.openLogin, loginRouter.action { showLogin = true })
             .environment(\.openDestination, destinationRouter.action(openDestination))
@@ -989,6 +990,10 @@ public struct IOSMainWindow: View {
                 if phase == .active {
                     IOSUpdater.shared.checkIfDue()
                     Self.applyWindowStyle(settings.appearance)
+                }
+                if phase == .background {
+                    // 进后台先瘦身：图片内存缓存清掉，降后台被回收概率。
+                    ImageCache.shared.trimMemory()
                 }
             }
             .task {
