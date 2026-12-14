@@ -290,7 +290,7 @@ struct AdaptiveCapsulePlayerBar: View {
         HStack(spacing: 4) {
             if showsPanelButtons {
                 AppleMusicPillIconButton(
-                    icon: "quote.bubble",
+                    icon: "",
                     label: "歌词",
                     size: 16.5,
                     active: player.activePanel == .lyrics,
@@ -411,11 +411,18 @@ private struct AppleMusicPillIconButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: icon)
-                .modifier(PlayerSymbolTransition(symbol: icon))
-                .font(.system(size: size, weight: .semibold))
+            Group {
+                if icon.isEmpty {
+                    // 迷你条歌词入口改文字（机主看不懂气泡图标）
+                    Text(label).font(.system(size: 13, weight: .semibold))
+                } else {
+                    Image(systemName: icon)
+                        .modifier(PlayerSymbolTransition(symbol: icon))
+                        .font(.system(size: size, weight: .semibold))
+                }
+            }
                 .foregroundStyle(Color.primary.opacity(active ? 1 : inactiveOpacity))
-                .frame(width: 30, height: 30)
+                .frame(width: icon.isEmpty ? 38 : 30, height: 30)
                 .background {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(Color.primary.opacity(
