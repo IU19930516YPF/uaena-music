@@ -96,10 +96,12 @@ final class IOSUpdater: NSObject, ObservableObject {
         }
     }
 
-    /// 去商店更新：打开统一源地址，在全能签/uaena商店里下载新版。
+    /// 去商店更新：复制统一源地址，提示去全能签/uaena商店粘贴添加后下载新版。
+    /// 直接打开 source.json 只会看到一页 JSON，没法更新（豆包修复）。
     func openStore() {
-        let url = URL(string: "https://i.zxcvbnm123.kdns.fr/src-1c420088e842da93/source.json")!
-        UIApplication.shared.open(url)
+        UIPasteboard.general.string = "https://i.zxcvbnm123.kdns.fr/src-1c420088e842da93/source.json"
+        phase = .handedOff
+        showSheet = true
     }
 
     /// Download path: download the IPA into Documents (findable in the
@@ -325,8 +327,9 @@ struct IOSUpdaterSheet: View {
             case .handedOff:
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 44)).foregroundStyle(.green)
-                Text("已打开商店").font(Theme.Typography.cardTitle)
-                Text("已自动签名，Safari 安装页会弹出系统安装确认，点一下安装即可；25 秒没弹出会提示重试").font(Theme.Typography.caption).foregroundStyle(.secondary)
+                Text("源地址已复制").font(Theme.Typography.cardTitle)
+                Text("打开全能签或 uaena 商店，在软件源里粘贴刚复制的源地址，刷新后下载新版安装。").font(Theme.Typography.caption).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
                 doneButton
 
             case .failed(let message):
