@@ -83,15 +83,65 @@ enum UaenaCertStore {
         else { return nil }
         var cert: SecCertificate?
         guard SecIdentityCopyCertificate(identity as! SecIdentity, &cert) == errSecSuccess,
-              let cert,
-              let values = SecCertificateCopyValues(
-                cert, [kSecOIDX509V1ValidityNotAfter] as CFArray, nil) as? [String: Any],
-              let entry = values[kSecOIDX509V1ValidityNotAfter as String] as? [String: Any]
+              let cert
         else { return nil }
-        // 值可能是 Date，也可能是自 2001 参考日期起的秒数。
-        if let date = entry[kSecPropertyKeyValue as String] as? Date { return date }
-        if let seconds = entry[kSecPropertyKeyValue as String] as? NSNumber {
-            return Date(timeIntervalSinceReferenceDate: seconds.doubleValue)
+        // iOS 没有 SecCertificateCopyValues（macOS 专有），手动解析
+        // 证书 DER：Certificate → tbsCertificate → validity 的 notAfter。
+        return Self.derNotAfter(SecCertificateCopyData(cert) as Data)
+    }
+
+    /// 最小 DER TLV 读取：只走 Certificate/tbsCertificate/validity 三层。
+    private static func derNotAfter(_ data: Data) -> Date? {
+        let bytes = [UInt8](data)
+        func tlv(_ pos: Int) -> (tag: UInt8, content: Range<Int>, next: Int)? {
+            guard pos + 2 <= bytes.count else { return nil }
+            let tag = bytes[pos]
+            var len = Int(bytes[pos + 1])
+            var header = 2
+            if len & 0x80 != 0 {
+                let count = len & 0x7F
+                guard count > 0, count <= 4, pos + 2 + count <= bytes.count else { return nil }
+                len = 0
+                for i in 0..<count { len = len << 8 | Int(bytes[pos + 2 + i]) }
+                header += count
+            }
+            let start = pos + header
+            guard start + len <= bytes.count else { return nil }
+            return (tag, start..<(start + len), start + len)
+        }
+        // Certificate SEQ → tbsCertificate SEQ
+        guard let cert = tlv(0), cert.tag == 0x30,
+              let tbs = tlv(cert.content.lowerBound), tbs.tag == 0x30
+        else { return nil }
+        var pos = tbs.content.lowerBound
+        // tbs 子项顺序：[0] 版本（可选）、serial、signature、issuer、validity
+        if let first = tlv(pos), first.tag == 0xA0 { pos = first.next }
+        for _ in 0..<3 { // serial、signature、issuer
+            guard let item = tlv(pos) else { return nil }
+            pos = item.next
+        }
+        guard let validity = tlv(pos), validity.tag == 0x30,
+              let notBefore = tlv(validity.content.lowerBound),
+              let notAfter = tlv(notBefore.next),
+              let text = String(bytes: bytes[notAfter.content], encoding: .ascii)
+        else { return nil }
+        return parseASN1Time(text, tag: notAfter.tag)
+    }
+
+    /// UTCTime（YYMMDDHHMMSSZ）/ GeneralizedTime（YYYYMMDDHHMMSSZ）。
+    private static func parseASN1Time(_ text: String, tag: UInt8) -> Date? {
+        let digits = text.filter(\.isNumber)
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        if tag == 0x17, digits.count >= 12 { // UTCTime
+            formatter.dateFormat = "yyMMddHHmmss"
+            // 50 年分界：<50 为 20xx，>=50 为 19xx（DateFormatter 默认近似）
+            return formatter.date(from: String(digits.prefix(12)))
+        }
+        if tag == 0x18, digits.count >= 14 { // GeneralizedTime
+            formatter.dateFormat = "yyyyMMddHHmmss"
+            return formatter.date(from: String(digits.prefix(14)))
         }
         return nil
     }
