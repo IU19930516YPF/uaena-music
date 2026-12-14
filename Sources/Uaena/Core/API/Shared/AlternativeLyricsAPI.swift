@@ -162,7 +162,7 @@ enum AlternativeLyricsAPI {
             throw Failure.noMatch
         }
         try Task.checkCancellation()
-        let selection = LyricsMatching.best(results, for: track)
+        let selection = LyricsMatching.best(candidates, for: track)
         await onChecked?(source, selection != nil)
         guard let selection else { throw Failure.noMatch }
         return selection
@@ -209,12 +209,12 @@ enum AlternativeLyricsAPI {
             return (all, failedProviders)
         }
         try Task.checkCancellation()
-        let (results, failedProviders) = results
-        if let selection = LyricsMatching.best(results, for: track) { return selection }
+        let (candidates, failedProviders) = results
+        if let selection = LyricsMatching.best(candidates, for: track) { return selection }
         // 严格匹配全灭时宽松兜底：歌名对得上、歌词本身合格就用，
         // DJ 版/翻唱版时长与歌手写法不同不该直接判无歌词（机主 2026-12-14
         // 《青衣（可楼 DJ 版）》歌词加载失败）。
-        if let relaxed = LyricsMatching.bestRelaxed(results, for: track) { return relaxed }
+        if let relaxed = LyricsMatching.bestRelaxed(candidates, for: track) { return relaxed }
         // 有来源超时/出错时不能判「无歌词」：那会被负缓存 24 小时不再重试。
         if failedProviders > 0 { throw Failure.invalidResponse }
         throw Failure.noMatch
