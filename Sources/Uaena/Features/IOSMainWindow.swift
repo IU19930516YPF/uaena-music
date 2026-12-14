@@ -861,75 +861,13 @@ public struct IOSMainWindow: View {
         for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
             for window in scene.windows {
                 window.overrideUserInterfaceStyle = style
-                // 播放页下滑缩小 zoom 转场时底层页面被系统缩放内缩，
-                // 四周露出的是窗口之上的默认白底（机主 2026-12-14
-                // 两次真机反馈）：0.6.20 只设 window.backgroundColor
-                // 黑色仍白，说明白层在窗口之上——根 hosting view 的
-                // 系统白底全屏垫在缩放内容之下。逐层堵：窗口黑底、
-                // 窗口最底层垫全屏全局背景图、根视图底色透明让
-                // 背景图透出，转场全程任何一层都不露白。
+                // zoom 转场内缩底层页面时四周露出窗口底色：只设黑底
+                // 防白边（0.6.20 做法）。0.6.21 起往窗口插全屏背景
+                // 垫层、改根视图层级/透明度，真机回前台整屏只剩
+                // 纯色垫层、UI 整层不显示（0.6.22 iPad 纯蓝空白
+                // 仍复现），故彻底移除垫层方案，不再动窗口子视图。
                 window.backgroundColor = .black
-                installTransitionBackdrop(in: window, appearance: appearance)
-                if let rootView = window.rootViewController?.view {
-                    rootView.backgroundColor = .clear
-                    // 回前台界面空白修复（机主 20:25 手动杀进程重进）：
-                    // 根视图强制可见并提到背景垫层之上，重新布局。
-                    rootView.isHidden = false
-                    rootView.alpha = 1
-                    window.bringSubviewToFront(rootView)
-                    rootView.setNeedsLayout()
-                    rootView.layoutIfNeeded()
-                }
             }
-        }
-    }
-
-    /// 窗口最底层的全屏背景垫：与全局背景层同一张模糊图（无图时
-    /// 用与渐变底接近的纯色），zoom 转场内缩底层页面时四周露出的
-    /// 是它而不是系统白底。只垫一次，图/参数变化时刷新内容。
-    private static func installTransitionBackdrop(in window: UIWindow,
-                                                  appearance: AppAppearance) {
-        let tag = 0x5541_454E // "UAEN"
-        let backdrop: UIView
-        if let existing = window.viewWithTag(tag) {
-            backdrop = existing
-        } else {
-            backdrop = UIView(frame: window.bounds)
-            backdrop.tag = tag
-            backdrop.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            backdrop.isUserInteractionEnabled = false
-            let imageView = UIImageView(frame: backdrop.bounds)
-            imageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            imageView.contentMode = .scaleAspectFill
-            imageView.clipsToBounds = true
-            backdrop.addSubview(imageView)
-            window.insertSubview(backdrop, at: 0)
-        }
-        backdrop.frame = window.bounds
-        // 永远压回最底层：回前台/转场后层级错乱会盖住界面
-        // （机主 2026-12-14 退后台回来只剩背景图没法操作）。
-        window.sendSubviewToBack(backdrop)
-        backdrop.isUserInteractionEnabled = false
-        let dark: Bool = switch appearance {
-        case .dark: true
-        case .light: false
-        case .auto: window.traitCollection.userInterfaceStyle == .dark
-        }
-        backdrop.backgroundColor = dark
-            ? UIColor(red: 0.08, green: 0.10, blue: 0.16, alpha: 1)
-            : UIColor(red: 0.84, green: 0.88, blue: 0.98, alpha: 1)
-        let store = UaenaBackgroundStore.shared
-        let params = store.resolvedParams(for: UaenaBackgroundStore.globalKey)
-        if let imageView = backdrop.subviews.first as? UIImageView {
-            // 垫层图降采样到约 1/3 宽：全屏原图常驻是内存 700MB+
-            // 的嫌疑之一，后台被系统回收（20:25 播放中进程结束）。
-            if let full = store.resolvedBlurredImage(
-                for: UaenaBackgroundStore.globalKey, blur: params.blur) {
-                let target = CGSize(width: 440, height: 440 * full.size.height / max(full.size.width, 1))
-                imageView.image = UIGraphicsImageRenderer(size: target).image { _ in
-                    full.draw(in: CGRect(origin: .zero, size: target))
-                }
-            } else { imageView.image = nil }
         }
     }
 
@@ -957,21 +895,14 @@ public struct IOSMainWindow: View {
             // back to the system; set the windows' own style too.
             .onAppear { Self.applyWindowStyle(settings.appearance) }
             .onChange(of: settings.appearance) { Self.applyWindowStyle($0) }
-            // 全局背景图/参数一变就刷新窗口背景垫，转场露出的
-            // 四周与当前背景一致；回前台也补刷一次（窗口可能重建）。
+            // 背景变化/回前台补刷窗口样式（只设黑底，不动子视图）。
             .onReceive(NotificationCenter.default.publisher(for: .uaenaBackgroundChanged)) { _ in
                 Self.applyWindowStyle(settings.appearance)
             }
             .onReceive(NotificationCenter.default.publisher(
                 for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
-                // 内存吃紧先放垫层图保进程，别让后台播放被回收。
-                for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
-                    for window in scene.windows {
-                        (window.viewWithTag(0x5541_454E)?.subviews.first as? UIImageView)?.image = nil
-                    }
-                }
                 ImageCache.shared.trimMemory()
-                RunLog.warning(.performance, "收到内存警告，已释放转场背景垫层图与图片内存缓存")
+                RunLog.warning(.performance, "收到内存警告，已释放图片内存缓存")
             }
             .environment(\.openLogin, loginRouter.action { showLogin = true })
             .environment(\.openDestination, destinationRouter.action(openDestination))
@@ -1049,16 +980,10 @@ public struct IOSMainWindow: View {
     private func systemNowPlayingPresentation(isPresented: Binding<Bool>) -> some View {
         if #available(iOS 16.4, *) {
             nowPlayingPresentation(isPresented: isPresented)
-                // 不用 .clear（露白边），也不垫全屏背景层视图
-                // （0.6.21 退后台回来只剩背景图盖住界面）：垫与
-                // 背景接近的纯色并忽略安全区，顶部不露白条，
-                // 四周由窗口背景垫图承接，转场融为一体。
-                .presentationBackground {
-                    (resolvedColorScheme == .dark
-                        ? Color(red: 0.08, green: 0.10, blue: 0.16)
-                        : Color(red: 0.84, green: 0.88, blue: 0.98))
-                        .ignoresSafeArea()
-                }
+                // 回上游做法 .clear：纯色 presentationBackground
+                // 在 iPad 回前台后整层盖住 UI（纯蓝空白）。
+                // 白边靠窗口黑底承接。
+                .presentationBackground(.clear)
         } else {
             nowPlayingPresentation(isPresented: isPresented)
         }
