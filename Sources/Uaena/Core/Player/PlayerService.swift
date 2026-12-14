@@ -408,6 +408,12 @@ final class PlayerService: ObservableObject {
     /// The resolve generation that already spent its one reload after a
     /// failed item, so a reload that fails too gives up instead of looping.
     private var itemRetryGeneration: Int?
+    /// A backup stream for the playing song, resolved in the background at
+    /// the same highest-tier goal while the main stream plays, so a source
+    /// dying mid-song switches at the exact position with no fresh search.
+    private var standby: (trackID: Int, resolution: PlaybackSourceResolver.Resolution, at: Date)?
+    private var standbyTask: Task<Void, Never>?
+    static let standbyLifetime: TimeInterval = 10 * 60
     /// Set when a failure skips to the next song, so that skip keeps counting
     /// toward the stop after five in a row instead of resetting it.
     private var advancingAfterFailure = false
@@ -1349,7 +1355,22 @@ final class PlayerService: ObservableObject {
             return
         }
         stallRecoveries = (track.id, count + 1)
-        startPlaying(track, resumeAt: resumeAt)
+        // A fresh standby switches at the exact position without a search;
+        // otherwise the ordinary restart re-resolves from the same spot.
+        if standby?.trackID == track.id {
+            let generation = resolveGeneration
+            let failedAt = Date()
+            let at = livePlaybackTime > 1 ? livePlaybackTime : resumeAt
+            clearEngine()
+            releaseCurrentPlaybackResources()
+            Task {
+                if await loadStandby(track: track, generation: generation, resumeAt: at, failedAt: failedAt) { return }
+                guard generation == resolveGeneration, currentTrack?.id == track.id else { return }
+                startPlaying(track, resumeAt: at)
+            }
+        } else {
+            startPlaying(track, resumeAt: resumeAt)
+        }
     }
 
     private func samplePlaybackClock() {
@@ -1662,6 +1683,9 @@ final class PlayerService: ObservableObject {
         fmLoadID = nil
         cancelQishuiFeedLoad()
         qishuiFeedDrained = false
+        if standby?.trackID != track.id { standby = nil }
+        standbyTask?.cancel()
+        standbyTask = nil
         PlatformCatalogStore.shared.restore(track)
         offlineScan?.cancel()
         offlineScan = nil
@@ -2187,8 +2211,9 @@ final class PlayerService: ObservableObject {
         else { return }
 
         noteFailure(source: sourceID, reason: PlaybackFailure.describe(error))
-        PlaybackDiagnostics.note("stream failed \(track.id) source=\(sourceID.rawValue) at=\(Int(progress)): \(PlaybackFailure.describe(error))")
-        let resumeAt = progress > 1 ? progress : 0
+        let failedAt = Date()
+        let resumeAt = livePlaybackTime > 1 ? livePlaybackTime : 0
+        PlaybackDiagnostics.note("stream failed \(track.id) source=\(sourceID.rawValue) at=\(String(format: "%.2f", resumeAt)): \(PlaybackFailure.describe(error))")
         let pin = pinnedSource.flatMap { $0.trackID == track.id ? $0.pin : nil }
         currentExternalSourceID = nil
         externalSource = nil
@@ -2201,6 +2226,8 @@ final class PlayerService: ObservableObject {
         }
         Task {
             await attempts.streamFailed(sourceID, pin: pin, track: track, error: error)
+            guard generation == resolveGeneration else { return }
+            if await loadStandby(track: track, generation: generation, resumeAt: resumeAt, failedAt: failedAt) { return }
             guard generation == resolveGeneration else { return }
             openAnotherSource(track, generation: generation, reason: nil, requiresActivePlayback: true, resumeAt: resumeAt)
         }
@@ -2230,6 +2257,88 @@ final class PlayerService: ObservableObject {
     private func itemBecameReady(generation: Int) {
         guard generation == resolveGeneration else { return }
         consecutiveFailures = 0
+        scheduleStandby(generation: generation)
+    }
+
+    /// Resolves a backup stream for the playing song in the background
+    /// (same highest-tier race, current source excluded) and warms its
+    /// connection, so a mid-song failure switches near-instantly at the
+    /// exact position instead of searching while the listener waits.
+    /// Delayed past the opening buffer and skipped while hot or offline,
+    /// so it never competes with the stream that is playing.
+    private func scheduleStandby(generation: Int) {
+        guard let track = currentTrack, track.directURL == nil,
+              currentAudioURL?.isFileURL == false, networkState.connected else { return }
+        if let standby, standby.trackID == track.id,
+           Date().timeIntervalSince(standby.at) < Self.standbyLifetime { return }
+        standbyTask?.cancel()
+        let excluded: Set<AudioSourceID> = currentExternalSourceID.map { [$0] }
+            ?? AudioSourceID(platform: track.provider).map { [$0] } ?? []
+        standbyTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            guard let self, !Task.isCancelled, generation == self.resolveGeneration,
+                  self.currentTrack?.id == track.id, self.isPlaying else { return }
+            let thermal = ProcessInfo.processInfo.thermalState
+            guard thermal != .serious, thermal != .critical else { return }
+            let resolution = await CustomSourcePriority.$current.withValue(.prefetch) {
+                await PlaybackSourceResolver.resolve(track, excluding: excluded, purpose: .prefetch)
+            }
+            guard !Task.isCancelled, generation == self.resolveGeneration,
+                  self.currentTrack?.id == track.id,
+                  let url = resolution.url, !resolution.isTrial else { return }
+            self.standby = (track.id, resolution, Date())
+            PlaybackDiagnostics.note("standby ready \(track.id) source=\(resolution.external?.id.rawValue ?? "official") "
+                + "quality=\(resolution.external?.quality?.rawValue ?? resolution.data?.level ?? "?")")
+            // Warm TLS/CDN with the first bytes; the switch then starts
+            // downloading from a live connection.
+            if url.scheme == "http" || url.scheme == "https" {
+                var request = URLRequest(url: url, timeoutInterval: 5)
+                request.setValue("bytes=0-65535", forHTTPHeaderField: "Range")
+                _ = try? await URLSession.shared.data(for: request)
+            }
+        }
+    }
+
+    /// Loads the standby backup at `resumeAt` when one is fresh for the
+    /// track. True when it took over (or the song moved on); false leaves
+    /// the ordinary re-resolve to run. Logs the silent gap in milliseconds.
+    private func loadStandby(track: Track, generation: Int, resumeAt: TimeInterval,
+                             failedAt: Date) async -> Bool {
+        guard let standby, standby.trackID == track.id,
+              Date().timeIntervalSince(standby.at) < Self.standbyLifetime,
+              let url = standby.resolution.url, !standby.resolution.isTrial else { return false }
+        self.standby = nil
+        let resolution = standby.resolution
+        if let external = resolution.external {
+            currentExternalSourceID = external.id
+            pinnedSource = external.pin.map { PinnedPlaybackSource(trackID: track.id, pin: $0) }
+            externalSource = external.displayName
+            externalQualityTitle = external.title
+            externalBitrate = external.bitrate
+            reportingBitrate = external.bitrate.map { $0 / 1000 }
+            servedQuality = external.quality?.rawValue
+        } else {
+            currentExternalSourceID = nil
+            externalSource = nil
+            servedQuality = resolution.data?.resolvedAudioQuality?.rawValue ?? resolution.data?.level
+            reportingBitrate = resolution.data.flatMap { $0.br > 0 ? $0.br / 1000 : nil }
+        }
+        isTrial = false
+        openingExternalGeneration = generation
+        let result = await loadResolvedURL(track, url: url, durationMS: resolution.data?.time,
+                                           generation: generation, resumeAt: resumeAt)
+        if openingExternalGeneration == generation { openingExternalGeneration = nil }
+        guard generation == resolveGeneration else { return true }
+        let gapMS = Int(Date().timeIntervalSince(failedAt) * 1000)
+        PlaybackDiagnostics.note("standby switch \(track.id) at=\(String(format: "%.2f", resumeAt)) "
+            + "gap=\(gapMS)ms result=\(result == .loaded ? "playing" : "failed")")
+        if result == .loaded { scheduleStandby(generation: generation); return true }
+        if let external = resolution.external {
+            await attempts.streamFailed(external.id, pin: external.pin, track: track, error: engine.error)
+            currentExternalSourceID = nil
+            externalSource = nil
+        }
+        return false
     }
 
     /// A NetEase stream or a cached file failed. The song gets one reload,
@@ -2252,9 +2361,23 @@ final class PlayerService: ObservableObject {
               currentExternalSourceID == nil
         else { return }
 
-        PlaybackDiagnostics.note("stream failed \(track.id) source=official at=\(Int(progress)): \(error.map(PlaybackFailure.describe) ?? "?")")
+        let failedAt = Date()
+        let standbyResumeAt = livePlaybackTime > 1 ? livePlaybackTime : 0
+        PlaybackDiagnostics.note("stream failed \(track.id) source=official at=\(String(format: "%.2f", standbyResumeAt)): \(error.map(PlaybackFailure.describe) ?? "?")")
         clearEngine()
         releaseCurrentPlaybackResources()
+        // A pre-resolved backup beats re-asking the platform that just died.
+        if isPlaying, standby?.trackID == track.id {
+            AudioSpectrum.shared.beginPreparing()
+            Task {
+                if await loadStandby(track: track, generation: generation,
+                                     resumeAt: standbyResumeAt, failedAt: failedAt) { return }
+                guard generation == resolveGeneration else { return }
+                openAnotherSource(track, generation: generation, reason: error,
+                                  requiresActivePlayback: false, resumeAt: standbyResumeAt)
+            }
+            return
+        }
         let connectivity = error.map(ConnectivityFailure.matches) ?? false
 
         guard itemRetryGeneration != generation else {
