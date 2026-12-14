@@ -991,12 +991,6 @@ public struct IOSMainWindow: View {
         appContent
             .modifier(PlayerChromeCover(style: .fullScreen, onDismiss: finishPlayerDismissal) { isPresented in
                 systemNowPlayingPresentation(isPresented: isPresented)
-                    .navigationTransition(
-                        .zoom(
-                            sourceID: NowPlayingTransitionID.surface,
-                            in: nowPlayingTransition
-                        )
-                    )
             })
     }
 
