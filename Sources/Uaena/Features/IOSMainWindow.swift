@@ -916,7 +916,9 @@ public struct IOSMainWindow: View {
             .task {
                 await DownloadManager.shared.start()
                 await account.bootstrap()
-                // Forced update: always check on launch, no opt-out setting.
+                // 冷启动白屏防护：首帧先出首页，延迟 3 秒再查更新，
+                // 更新弹窗不抢启动首帧（双端 0.6.23 启动白屏）。
+                try? await Task.sleep(for: .seconds(3))
                 IOSUpdater.shared.check(interactive: false)
             }
             .task(id: needsSharedArtwork) {
