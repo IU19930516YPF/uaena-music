@@ -92,6 +92,20 @@ final class IOSUpdater: NSObject, ObservableObject {
         }
     }
 
+    /// Uaena签名 path: hand IPA URL to our signer, which downloads,
+    /// signs with owner's certificate automatically, pops install prompt.
+    func installViaUaenaSign(_ release: ReleaseChecker.Release) {
+        guard let ipaURL = release.ipaURL else { openReleasePage(release); return }
+        let encoded = ipaURL.absoluteString
+            .addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ipaURL.absoluteString
+        guard let url = URL(string: "uaenasign://install?url=\(encoded)") else { download(release); return }
+        UIApplication.shared.open(url) { [weak self] success in
+            Task { @MainActor in
+                if success { self?.phase = .handedOff } else { self?.download(release) }
+            }
+        }
+    }
+
     /// Download path: download the IPA into Documents (findable in the
     /// Files app under On My iPhone ▸ Uaena), then open the share sheet so the
     /// user can Save to Files or hand it straight to a signing app.
