@@ -96,6 +96,20 @@ final class IOSUpdater: NSObject, ObservableObject {
     /// signs with owner's certificate automatically, pops install prompt.
     func installViaUaenaSign(_ release: ReleaseChecker.Release) {
         guard let ipaURL = release.ipaURL else { openReleasePage(release); return }
+        // 内置自签名优先：证书已导入则下载后自动签名安装，机主只点系统确认。
+        if UaenaCertStore.isImported {
+            phase = .downloading(0)
+            Task {
+                do {
+                    let localURL = try await downloadIPA(from: ipaURL)
+                    phase = .handedOff
+                    try await UaenaSelfSigner.shared.signAndInstall(ipaURL: localURL, version: release.version)
+                } catch {
+                    phase = .failed("自动签名安装失败：\(error.localizedDescription)，可改用「下载 IPA」")
+                }
+            }
+            return
+        }
         let encoded = ipaURL.absoluteString
             .addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ipaURL.absoluteString
         guard let url = URL(string: "uaenasign://install?url=\(encoded)") else { download(release); return }

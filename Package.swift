@@ -44,12 +44,18 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.9.5"),
+        .package(url: "https://github.com/khcrysalis/Zsign-Package", branch: "package"),
+        .package(url: "https://github.com/vapor/vapor", exact: "4.104.0"),
+        .package(url: "https://github.com/marmelroy/Zip", exact: "2.1.2"),
     ],
     targets: [
         .target(
             name: "UaenaCore",
             dependencies: [
                 .product(name: "Sparkle", package: "Sparkle", condition: .when(platforms: [.macOS])),
+                .product(name: "Zsign", package: "Zsign-Package", condition: .when(platforms: [.iOS])),
+                .product(name: "Vapor", package: "vapor", condition: .when(platforms: [.iOS])),
+                .product(name: "Zip", package: "Zip", condition: .when(platforms: [.iOS])),
             ],
             path: "Sources/Uaena",
             exclude: ["Resources"],

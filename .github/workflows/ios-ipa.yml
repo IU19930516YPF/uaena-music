@@ -14,8 +14,8 @@ permissions:
 
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-  VERSION: "0.6.18"
-  BUILD_NUMBER: "120"
+  VERSION: "0.6.19"
+  BUILD_NUMBER: "121"
 
 jobs:
   ios-ipa:
@@ -53,6 +53,10 @@ jobs:
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             build
           APP="$RUNNER_TEMP/ios-dd/Build/Products/Release-iphoneos/UaenaIOS.app"
+          curl -fsSL "https://backloop.dev/pack.json" -o "$RUNNER_TEMP/cert.json"
+          jq -r '.cert' "$RUNNER_TEMP/cert.json" > "$APP/server.crt"
+          jq -r '.key1, .key2' "$RUNNER_TEMP/cert.json" > "$APP/server.pem"
+          jq -r '.info.domains.commonName' "$RUNNER_TEMP/cert.json" > "$APP/commonName.txt"
           mkdir -p "$RUNNER_TEMP/payload/Payload" dist
           cp -R "$APP" "$RUNNER_TEMP/payload/Payload/"
           (cd "$RUNNER_TEMP/payload" && zip -qry "$GITHUB_WORKSPACE/dist/Uaena-iOS-$VERSION.ipa" Payload)
