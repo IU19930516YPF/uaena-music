@@ -346,6 +346,7 @@ final class PlayerService: ObservableObject {
     }
     @Published var showNowPlaying = false {
         didSet {
+            UaenaDiag.note(showNowPlaying ? "player_open_tap" : "player_close")
             if showNowPlaying, clockIsActive {
                 updateLyricsCursor(at: livePlaybackTime)
                 startClockSampling()
