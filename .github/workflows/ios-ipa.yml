@@ -14,8 +14,8 @@ permissions:
 
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-  VERSION: "0.6.19"
-  BUILD_NUMBER: "121"
+  VERSION: "0.6.20"
+  BUILD_NUMBER: "122"
 
 jobs:
   ios-ipa:

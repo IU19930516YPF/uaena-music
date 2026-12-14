@@ -144,23 +144,29 @@ final class UaenaSelfSigner {
 }
 
 /// 设置页证书导入：p12 + 描述文件 + 密码，只存手机本地。
+/// 文件选择走 App 统一的 UIKit 选择器（FilePicker）并放宽到所有文件：
+/// SwiftUI fileImporter + [.data] 会把 .p12/.mobileprovision 灰掉点不了
+/// （机主 2026-12-14 真机反馈），且靠状态回传选的是哪一类容易在
+/// 选择器关闭时被清掉。选完按扩展名自动归位，选错槽位也能纠正。
 struct UaenaCertImportSection: SwiftUI.View {
+    @StateObject private var picker = FilePicker()
     @State private var p12Data: Data?
     @State private var provisionData: Data?
+    @State private var p12Name: String?
+    @State private var provisionName: String?
     @State private var password = ""
-    @State private var picking: PickKind?
     @State private var message: String?
     @State private var imported = UaenaCertStore.isImported
 
-    enum PickKind: Identifiable { case p12, provision; var id: Int { hashValue } }
+    enum PickKind { case p12, provision }
 
     var body: some SwiftUI.View {
         Section {
             if imported {
                 Label("证书已导入，更新将自动签名安装", systemImage: "checkmark.seal.fill")
             }
-            Button(p12Data == nil ? "选择 p12 证书文件" : "p12 已选择") { picking = .p12 }
-            Button(provisionData == nil ? "选择描述文件（mobileprovision）" : "描述文件已选择") { picking = .provision }
+            Button(p12Name.map { "p12 已选择：\($0)（点按重选）" } ?? "选择 p12 证书文件") { pick(.p12) }
+            Button(provisionName.map { "描述文件已选择：\($0)（点按重选）" } ?? "选择描述文件（mobileprovision）") { pick(.provision) }
             SecureField("证书密码", text: $password)
             Button("保存证书（只存手机本地）") { save() }
                 .disabled(p12Data == nil || provisionData == nil)
@@ -170,16 +176,30 @@ struct UaenaCertImportSection: SwiftUI.View {
         } footer: {
             Text("证书只导入一次、只存在这台手机上，密码存钥匙串。之后点「立即更新」自动下载、自动签名，只需点一下系统安装确认。")
         }
-        .fileImporter(isPresented: Binding(get: { picking != nil },
-                                           set: { if !$0 { picking = nil } }),
-                      allowedContentTypes: [.data]) { result in
-            guard let kind = picking else { return }
-            picking = nil
-            guard case .success(let url) = result,
-                  url.startAccessingSecurityScopedResource() else { return }
-            defer { url.stopAccessingSecurityScopedResource() }
-            let data = try? Data(contentsOf: url)
-            if kind == .p12 { p12Data = data } else { provisionData = data }
+    }
+
+    private func pick(_ kind: PickKind) {
+        // .item 放行所有文件，避免 p12/mobileprovision 被类型过滤灰掉。
+        picker.present([.item, .data], asCopy: true) { result in
+            switch result {
+            case .success(let urls):
+                guard let url = urls.first else { return }
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                guard let data = try? Data(contentsOf: url), !data.isEmpty else {
+                    message = "没读到文件内容，换个位置再选一次。"
+                    return
+                }
+                let ext = url.pathExtension.lowercased()
+                // 按扩展名归位：点错槽位也自动放对。
+                let target: PickKind = ext == "mobileprovision" ? .provision
+                    : (ext == "p12" || ext == "pfx") ? .p12 : kind
+                if target == .p12 { p12Data = data; p12Name = url.lastPathComponent }
+                else { provisionData = data; provisionName = url.lastPathComponent }
+                message = nil
+            case .failure(let error):
+                message = "选择文件失败：\(error.localizedDescription)"
+            }
         }
     }
 
