@@ -961,6 +961,7 @@ public struct IOSMainWindow: View {
 
     private func handleForeground() {
         UaenaDiag.note(wasBackgrounded ? "foreground_rebuild" : "foreground")
+        UaenaDiag.refreshRemoteConfig()
         IOSUpdater.shared.checkIfDue()
         Self.applyWindowStyle(settings.appearance)
         if wasBackgrounded {
