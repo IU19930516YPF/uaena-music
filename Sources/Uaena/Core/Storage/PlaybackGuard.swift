@@ -33,11 +33,11 @@ public enum PlaybackGuard {
         defaults.removeObject(forKey: pendingKey)
         defaults.removeObject(forKey: playingKey)
         guard (step?.isEmpty == false) || wasPlaying else { return }
-        let step = step?.isEmpty == false ? step! : "播放中"
+        let detail = step?.isEmpty == false ? step! : "播放中"
         safeMode = true
         defaults.set(true, forKey: safeModeKey)
         RunLog.breadcrumb(.playback,
-            "守卫：上次在「\(step)」后进程结束，疑似闪退；本次安全模式（原调原速、停锁屏逐句歌词、停动态背景与频谱），成功播放后自动解除")
+            "守卫：上次在「\(detail)」后进程结束，疑似闪退；本次安全模式（原调原速、停锁屏逐句歌词、停动态背景与频谱），成功播放后自动解除")
         Task { @MainActor in
             await LogUploader.shared.upload(reason: "闪退守卫", force: true)
         }
