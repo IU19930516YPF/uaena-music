@@ -92,6 +92,7 @@ struct NowPlayingView: View {
                 NowPlayingTouchShield()
                     .ignoresSafeArea()
                 #endif
+                Color(red: 0.08, green: 0.06, blue: 0.12).ignoresSafeArea()
                 backdrop
 
                 #if os(iOS)
