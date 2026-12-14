@@ -221,6 +221,9 @@ private struct GeneralSettingsPage: View {
             }
             Section {
                 Toggle("锁屏逐句歌词", isOn: $settings.lockScreenLyrics)
+                if settings.lockScreenLyrics {
+                    Toggle("锁屏歌词显示翻译", isOn: $settings.lockScreenLyricsTranslation)
+                }
                 Toggle("桌面歌词", isOn: $settings.showDesktopLyrics)
                 if settings.showDesktopLyrics {
                     Toggle("桌面歌词水平居中", isOn: $settings.desktopLyricsCentered)
@@ -235,6 +238,9 @@ private struct GeneralSettingsPage: View {
             Section { themePicker }
             Section {
                 toggle("锁屏逐句歌词", detail: "锁屏、灵动岛与控制中心随句显示歌词，副标题显示歌名与歌手", isOn: $settings.lockScreenLyrics)
+                if settings.lockScreenLyrics {
+                    toggle("锁屏歌词显示翻译", detail: "外语歌词在锁屏、灵动岛与控制中心显示翻译，缺失翻译的句子回退原文", isOn: $settings.lockScreenLyricsTranslation)
+                }
                 toggle("播放页常亮", detail: "停留在播放页时屏幕不会自动锁定", isOn: $settings.keepNowPlayingAwake)
                 toggle("允许与其他应用同时播放", detail: "锁屏、控制中心与车载将不显示播放的歌曲", isOn: $settings.mixWithOtherApps)
                 if UIDevice.current.userInterfaceIdiom == .phone {

@@ -224,6 +224,7 @@ final class SettingsManager: ObservableObject {
         static let annotation = "settings.lyricsAnnotation"
         static let verbatimLyrics = "settings.verbatimLyrics"
         static let lockScreenLyrics = "settings.lockScreenLyrics"
+        static let lockScreenLyricsTranslation = "settings.lockScreenLyricsTranslation"
         static let volume = "settings.volume"
         static let fmMode = "settings.fmMode"
         /// Removed settings from older builds, deleted at launch.
@@ -447,6 +448,13 @@ final class SettingsManager: ObservableObject {
         didSet { RunLog.setting("锁屏逐句歌词", oldValue, lockScreenLyrics); UserDefaults.standard.set(lockScreenLyrics, forKey: Keys.lockScreenLyrics) }
     }
 
+    /// Lock-screen lyrics show the translation instead of the original
+    /// line for foreign-language songs; lines without a translation fall
+    /// back to the original. Off by default (original, as before).
+    @Published var lockScreenLyricsTranslation: Bool {
+        didSet { RunLog.setting("锁屏歌词翻译", oldValue, lockScreenLyricsTranslation); UserDefaults.standard.set(lockScreenLyricsTranslation, forKey: Keys.lockScreenLyricsTranslation) }
+    }
+
     /// Floating desktop lyrics window (LyricsX-style).
     @Published var showDesktopLyrics: Bool {
         didSet { RunLog.setting("桌面歌词", oldValue, showDesktopLyrics); UserDefaults.standard.set(showDesktopLyrics, forKey: Keys.desktopLyrics) }
@@ -559,6 +567,7 @@ final class SettingsManager: ObservableObject {
         Keys.legacySourceKeys.forEach(defaults.removeObject(forKey:))
         autoCheckUpdates = defaults.object(forKey: Keys.autoCheckUpdates) as? Bool ?? true
         lockScreenLyrics = defaults.object(forKey: Keys.lockScreenLyrics) as? Bool ?? true
+        lockScreenLyricsTranslation = defaults.bool(forKey: Keys.lockScreenLyricsTranslation)
         showDesktopLyrics = defaults.object(forKey: Keys.desktopLyrics) as? Bool ?? false
         automixEnabled = defaults.object(forKey: Keys.automix) as? Bool ?? false
         Keys.legacyAutoMixKeys.forEach(defaults.removeObject(forKey:))

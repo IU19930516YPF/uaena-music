@@ -160,6 +160,15 @@ final class NowPlayingManager {
                                              lyrics: player?.lyrics, enabled: enabled)
             }
             .store(in: &playbackStateCancellables)
+        // Switching original/translation re-pushes the current line at once.
+        SettingsManager.shared.$lockScreenLyricsTranslation
+            .removeDuplicates()
+            .sink { [weak self, weak player] _ in
+                self?.refreshLockScreenLyric(activeIndex: player?.lyricsCursor.activeIndex,
+                                             lyrics: player?.lyrics,
+                                             enabled: SettingsManager.shared.lockScreenLyrics && PlaybackGuard.lockScreenLyricsAllowed)
+            }
+            .store(in: &playbackStateCancellables)
     }
 
     /// Writes the current lyric line into the system Now Playing info so
@@ -175,7 +184,13 @@ final class NowPlayingManager {
            let index = activeIndex,
            let lines = lyrics?.synchronizedLines,
            lines.indices.contains(index) {
-            let line = lines[index].text.trimmingCharacters(in: .whitespacesAndNewlines)
+            // Optional translation display: a line without a translation
+            // (or with the same text) falls back to the original.
+            let translated = SettingsManager.shared.lockScreenLyricsTranslation
+                ? lines[index].translation?.trimmingCharacters(in: .whitespacesAndNewlines)
+                : nil
+            let line = (translated?.isEmpty == false ? translated! : lines[index].text)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
             if !line.isEmpty {
                 title = line
                 artist = baseArtist.isEmpty ? baseTitle : "\(baseTitle) · \(baseArtist)"

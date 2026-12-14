@@ -92,67 +92,7 @@ final class IOSUpdater: NSObject, ObservableObject {
         }
     }
 
-    /// TrollStore path (Dopamine-style): hand the remote IPA URL straight to
-    /// TrollStore via its `apple-magnifier://install` scheme. We do **not**
-    /// detect TrollStore first — detection via `canOpenURL` /
-    /// `LSApplicationProxy` is unreliable and produced false negatives (present
-    /// but reported "not detected"). `UIApplication.open` does not require the
-    /// scheme to be whitelisted, so we always fire it: if TrollStore is
-    /// installed it fetches and installs the IPA with its own privileges and
-    /// relaunches; if it is not, `open` fails and we point the user at the
-    /// manual download.
-    /// Uaena签名 path (机主 2026-12-14 定版): hand the IPA URL to our own
-    /// signer app, which downloads it, signs with the owner's imported
-    /// certificate automatically, and pops the system install prompt.
-    /// One tap here, one tap on the system prompt — like the App Store.
-    /// If Uaena签名 is not installed yet, fall back to download + share.
-    func installViaUaenaSign(_ release: ReleaseChecker.Release) {
-        guard let ipaURL = release.ipaURL else {
-            openReleasePage(release)
-            return
-        }
-        let encoded = ipaURL.absoluteString
-            .addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ipaURL.absoluteString
-        guard let url = URL(string: "uaenasign://install?url=\(encoded)") else {
-            download(release)
-            return
-        }
-        UIApplication.shared.open(url) { [weak self] success in
-            Task { @MainActor in
-                if success {
-                    self?.phase = .handedOff
-                } else {
-                    // Uaena签名 not installed yet: old manual path.
-                    self?.download(release)
-                }
-            }
-        }
-    }
-
-    func installViaTrollStore(_ release: ReleaseChecker.Release) {
-        guard let ipaURL = release.ipaURL else {
-            openReleasePage(release)
-            return
-        }
-        // Percent-encode the whole URL as the `url` query value so TrollStore's
-        // parser reconstructs it exactly (GitHub asset URLs are otherwise safe,
-        // but this is robust against any reserved characters).
-        let encoded = ipaURL.absoluteString
-            .addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ipaURL.absoluteString
-        guard let url = URL(string: "apple-magnifier://install?url=\(encoded)") else {
-            phase = .failed(String(localized: "无法构造安装链接"))
-            return
-        }
-        UIApplication.shared.open(url) { [weak self] success in
-            Task { @MainActor in
-                self?.phase = success
-                    ? .handedOff
-                    : .failed(String(localized: "无法唤起 TrollStore，请改用「下载 IPA」手动侧载"))
-            }
-        }
-    }
-
-    /// Non-TrollStore path: download the IPA into Documents (findable in the
+    /// Download path: download the IPA into Documents (findable in the
     /// Files app under On My iPhone ▸ Uaena), then open the share sheet so the
     /// user can Save to Files or hand it straight to a signing app.
     func download(_ release: ReleaseChecker.Release) {
@@ -286,6 +226,8 @@ struct IOSUpdaterSheet: View {
                     ScrollView {
                         Text(release.notes)
                             .font(Theme.Typography.caption)
+                            .lineSpacing(6)
+                            .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .textSelection(.enabled)
                     }
@@ -295,11 +237,7 @@ struct IOSUpdaterSheet: View {
                     .font(Theme.Typography.caption).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                 primaryButton("立即更新") { updater.installViaUaenaSign(release) }
-                Button("下载 IPA 手动签名") { updater.download(release) }
-                    .buttonStyle(.plain)
-                    .font(Theme.Typography.body.weight(.medium))
-                    .foregroundStyle(Theme.accent)
-                Button("自动安装（TrollStore）") { updater.installViaTrollStore(release) }
+                Button("下载 IPA") { updater.download(release) }
                     .buttonStyle(.plain)
                     .font(Theme.Typography.body.weight(.medium))
                     .foregroundStyle(Theme.accent)
