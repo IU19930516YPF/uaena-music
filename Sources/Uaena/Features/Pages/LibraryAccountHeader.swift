@@ -47,6 +47,9 @@ struct LibraryAccountHeader: View {
     let extras: [LibraryShortcut]
 
     @State private var width: CGFloat = 0
+    @State private var shortcutsWidth: CGFloat = 0
+    @State private var fullRowWidth: CGFloat = .infinity
+    @State private var mainRowWidth: CGFloat = .infinity
 
     /// The avatar's side, which is also the right column's height: the platform
     /// line sits on the avatar's top edge and the shortcuts on its bottom edge.
@@ -127,20 +130,60 @@ struct LibraryAccountHeader: View {
 
     /// The widest row that fits: every shortcut labeled, then the three main ones
     /// labeled with the rest behind "more", then four equally spaced circles.
+    ///
+    /// 官方 Coda 0.1.7 修复：不用 ViewThatFits——它每次测量重建候选行，
+    /// iOS 18 上行里的 Menu 重建即失效布局，音乐库页常驻挂载使主线程
+    /// 从启动起 100% CPU（本机日志主线程 97-100% 未播放满载根源）。
+    /// 改测静态标签宽度，只建当前一行。
     private var shortcuts: some View {
-        ViewThatFits(in: .horizontal) {
-            labeledRow(includingExtras: true)
-            labeledRow(includingExtras: false)
-            circleRow
+        Group {
+            if fullRowWidth <= shortcutsWidth {
+                labeledRow(includingExtras: true)
+            } else if mainRowWidth <= shortcutsWidth {
+                labeledRow(includingExtras: false)
+            } else {
+                circleRow
+            }
         }
         .buttonStyle(.plain)
         .foregroundStyle(.primary)
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { shortcutsWidth = $0 }
+        .background { shortcutRulers }
     }
+
+    private var shortcutRulers: some View {
+        ZStack {
+            labeledRowRuler(includingExtras: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { fullRowWidth = $0 }
+            labeledRowRuler(includingExtras: false)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { mainRowWidth = $0 }
+        }
+        .hidden()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func labeledRowRuler(includingExtras: Bool) -> some View {
+        HStack(spacing: Self.labeledRowSpacing) {
+            LibraryShortcutCapsuleLabel(title: String(localized: "云盘"), icon: "icloud")
+            LibraryShortcutCapsuleLabel(title: String(localized: "最近"), icon: "clock")
+            LibraryShortcutCapsuleLabel(title: String(localized: "下载"), icon: "arrow.down")
+            if includingExtras {
+                ForEach(extras) { LibraryShortcutCapsuleLabel(title: $0.title, icon: $0.icon) }
+            } else if !extras.isEmpty {
+                Color.clear.frame(width: LibraryShortcutCapsule.height, height: LibraryShortcutCapsule.height)
+            }
+        }
+        .fixedSize()
+    }
+
+    private static let labeledRowSpacing: CGFloat = 8
 
     // These push a page: static glass with a press scale, since interactive glass
     // keeps animating its touch response under the push on iOS 26.
     private func labeledRow(includingExtras: Bool) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Self.labeledRowSpacing) {
             cloudButton { LibraryShortcutCapsule(title: String(localized: "云盘"), icon: "icloud") }
             Button(action: onRecents) { LibraryShortcutCapsule(title: String(localized: "最近"), icon: "clock") }
                 .buttonStyle(.pressable)
@@ -225,6 +268,16 @@ private struct LibraryShortcutCapsule: View {
     let icon: String
 
     var body: some View {
+        LibraryShortcutCapsuleLabel(title: title, icon: icon)
+            .libraryGlass(in: Capsule())
+    }
+}
+
+private struct LibraryShortcutCapsuleLabel: View {
+    let title: String
+    let icon: String
+
+    var body: some View {
         HStack(spacing: 6) {
             Image(systemName: icon)
                 .font(.system(size: 16, weight: .semibold))
@@ -233,8 +286,7 @@ private struct LibraryShortcutCapsule: View {
                 .lineLimit(1)
         }
         .padding(.horizontal, 16)
-        .frame(height: Self.height)
-        .libraryGlass(in: Capsule())
+        .frame(height: LibraryShortcutCapsule.height)
     }
 }
 

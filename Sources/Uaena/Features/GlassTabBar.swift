@@ -254,14 +254,13 @@ struct IOSMiniPlayerBar: View {
     @ViewBuilder
     private var playerBarSurface: some View {
         if presentation.drawsBackground {
-            // The source goes inside the glass: inside a GlassEffectContainer the
-            // glass is lifted into the container's own views, and a source wrapped
-            // around it leaves no marker for the zoom to find, which then grows the
-            // player out of the middle of the screen.
+            // 官方 Coda 0.1.7：缩放源包住玻璃，表面随内容一起飞；不要放进
+            // GlassEffectContainer，否则玻璃被提走、缩放飞的是裸条+不透明白底
+            // （收起闪白/白边来源之一）。
             content
-                .modifier(MiniPlayerZoomSource(namespace: transitionNamespace))
                 .blocksTouchPassThrough(in: Capsule())
-                .modifier(FloatingGlassSurface(shape: Capsule(), interactive: true))
+                .modifier(FloatingGlassSurface(shape: Capsule(), interactive: true, isZoomSource: transitionNamespace != nil))
+                .modifier(MiniPlayerZoomSource(namespace: transitionNamespace))
         } else {
             content
         }

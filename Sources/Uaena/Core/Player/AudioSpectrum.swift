@@ -90,7 +90,7 @@ final class AudioSpectrum {
     private nonisolated static let strideLock = OSAllocatedUnfairLock(initialState: 1)
     nonisolated static var fftStride: Int {
         get { strideLock.withLock { $0 } }
-        set { strideLock.withLock { $0 = max(1, newValue) } }
+        set { strideLock.withLock { $0 = min(max(1, newValue), 1_000_000) } }
     }
 
     /// An isolated analyzer for a deck whose audio is not yet the displayed track
@@ -500,6 +500,8 @@ private final class SpectrumStore: @unchecked Sendable {
             frame += count
             if ringFill == n {
                 if AudioSpectrum.isSamplingEnabled {
+                    // 步长已钳制上限，乘法不会溢出（旧 Int.max 步长在
+                    // 高采样率下 2×Int.max 直接溢出崩溃）。
                     let hopMultiplier = (sampleRate > 60_000 ? max(1, Int((sampleRate / 48_000).rounded())) : 1) * AudioSpectrum.fftStride
                     hopCounter += 1
                     if hopCounter >= hopMultiplier {

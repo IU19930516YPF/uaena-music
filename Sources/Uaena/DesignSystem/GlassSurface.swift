@@ -317,6 +317,8 @@ private struct PressDeformation: ViewModifier {
 struct FloatingGlassSurface<S: Shape>: ViewModifier {
     let shape: S
     var interactive = false
+    /// 迷你条缩放源（官方 0.1.7）：iOS 18 不画投影，免得缩放后留空胶囊。
+    var isZoomSource = false
     @Environment(\.colorScheme) private var colorScheme
 
     @ViewBuilder
@@ -339,6 +341,11 @@ struct FloatingGlassSurface<S: Shape>: ViewModifier {
         #endif
     }
 
+    private var isSystemZoomSource: Bool {
+        if #available(iOS 18.0, *) { return isZoomSource }
+        return false
+    }
+
     @ViewBuilder
     private func nativeSurface(_ content: Content) -> some View {
         let shadow = Color.black.opacity(colorScheme == .dark ? 0.22 : 0.09)
@@ -358,7 +365,11 @@ struct FloatingGlassSurface<S: Shape>: ViewModifier {
             // frame of every scroll, across the whole sidebar and dock.
             content.compatGlass(interactive: interactive, in: shape)
                 .clipShape(shape)
-                .background { StaticDropShadow(shape: shape, color: shadow, radius: 12, y: 4) }
+                .background {
+                    if !isSystemZoomSource {
+                        StaticDropShadow(shape: shape, color: shadow, radius: 12, y: 4)
+                    }
+                }
         }
         #else
         if #available(macOS 26.0, *), interactive {

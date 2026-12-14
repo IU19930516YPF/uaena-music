@@ -105,6 +105,6 @@ public final class ThermalGovernor: ObservableObject {
     private func applySpectrumGate() {
         // FFT 跳算步长：正常每跳都算，偏热隔一跳，严重隔三跳，临界暂停。
         AudioSpectrum.fftStride = spectrumEnabled && !PlaybackGuard.safeMode
-            ? remoteValue(remoteFFTStrides, [2, 3, 6, Int.max]) : Int.max
+            ? remoteValue(remoteFFTStrides, [2, 3, 6, 1_000_000]) : 1_000_000
     }
 }
